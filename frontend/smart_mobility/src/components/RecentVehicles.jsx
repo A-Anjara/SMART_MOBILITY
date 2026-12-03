@@ -3,9 +3,8 @@ import { ArrowUpRight, CarFront, ChevronDown, Search, X } from "lucide-react"
 import { recentVehicles } from "../data/dashboardData"
 
 const statusStyles = {
-  compliant: "bg-[#E8FBF2] text-emerald-700",
-  pending: "bg-[#EFF6FF] text-blue-700",
-  "non-compliant": "bg-[#FEF0EF] text-rose-600",
+  "in-rule": "bg-[#E8FBF2] text-emerald-700",
+  expired: "bg-[#FEF0EF] text-rose-600",
 }
 
 export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
@@ -54,9 +53,8 @@ export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
                 value={filter}
               >
                 <option value="all">Tous les statuts</option>
-                <option value="compliant">Conformes</option>
-                <option value="pending">En attente</option>
-                <option value="non-compliant">Non conformes</option>
+                <option value="in-rule">En règle</option>
+                <option value="expired">Expiré</option>
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             </label>

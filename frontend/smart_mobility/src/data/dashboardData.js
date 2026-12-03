@@ -59,7 +59,7 @@ export const stats = [
     tint: "#EFF6FF",
   },
   {
-    title: "Véhicules non conformes",
+    title: "Véhicules expirés",
     value: 85,
     change: "−4,1 %",
     comparison: "vs. mois dernier",
@@ -112,8 +112,8 @@ export const alerts = [
   {
     id: 3,
     category: "CONFORMITÉ",
-    title: "Véhicules non conformes",
-    description: "8 véhicules signalés lors des derniers contrôles terrain.",
+    title: "Véhicules expirés",
+    description: "8 véhicules nécessitent une mise à jour de leur dossier.",
     time: "Il y a 1 h",
     tone: "danger",
     icon: "ShieldAlert",
@@ -141,8 +141,8 @@ export const recentVehicles = [
     phone: "+261 34 12 345 67",
     district: "Centre-ville",
     registrationDate: "02 déc. 2026",
-    status: "En attente",
-    statusKey: "pending",
+    status: "Expiré",
+    statusKey: "expired",
   },
   {
     id: 2,
@@ -155,8 +155,8 @@ export const recentVehicles = [
     phone: "+261 32 45 678 91",
     district: "Ankirihiry",
     registrationDate: "01 déc. 2026",
-    status: "Conforme",
-    statusKey: "compliant",
+    status: "En règle",
+    statusKey: "in-rule",
   },
   {
     id: 3,
@@ -169,8 +169,8 @@ export const recentVehicles = [
     phone: "+261 33 67 891 23",
     district: "Tanambao V",
     registrationDate: "30 nov. 2026",
-    status: "Non conforme",
-    statusKey: "non-compliant",
+    status: "Expiré",
+    statusKey: "expired",
   },
   {
     id: 4,
@@ -183,8 +183,8 @@ export const recentVehicles = [
     phone: "+261 34 98 765 43",
     district: "Morafeno",
     registrationDate: "29 nov. 2026",
-    status: "Conforme",
-    statusKey: "compliant",
+    status: "En règle",
+    statusKey: "in-rule",
   },
   {
     id: 5,
@@ -197,7 +197,7 @@ export const recentVehicles = [
     phone: "+261 32 10 234 56",
     district: "Bazary Kely",
     registrationDate: "28 nov. 2026",
-    status: "En attente",
-    statusKey: "pending",
+    status: "Expiré",
+    statusKey: "expired",
   },
 ]

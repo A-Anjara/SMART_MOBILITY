@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Eye,
+  Plus,
   X,
 } from "lucide-react"
 import ModuleMetricCard from "../components/ModuleMetricCard"
@@ -43,6 +44,7 @@ const iconComponents = {
 }
 
 const statusStyles = {
+  "in-rule": "bg-[#E8FBF2] text-emerald-700",
   compliant: "bg-[#E8FBF2] text-emerald-700",
   validated: "bg-[#E8FBF2] text-emerald-700",
   pending: "bg-[#EFF6FF] text-blue-700",
@@ -53,9 +55,9 @@ const statusStyles = {
   inactive: "bg-slate-100 text-slate-500",
 }
 
-export default function EntityManagementPage({ section, searchTerm = "" }) {
+export default function EntityManagementPage({ additionalRows = [], onNavigate, section, searchTerm = "" }) {
   const config = entityModules[section]
-  const [rows, setRows] = useState(config.rows)
+  const [rows, setRows] = useState(() => [...additionalRows, ...config.rows])
   const [localSearch, setLocalSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [selectedRow, setSelectedRow] = useState(null)
@@ -127,6 +129,15 @@ export default function EntityManagementPage({ section, searchTerm = "" }) {
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {section === "vehicles" && (
+              <button
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#334155] px-3 text-[10px] font-semibold text-white transition hover:bg-slate-700"
+                onClick={() => onNavigate("vehicleRegistration")}
+              >
+                <Plus size={14} />
+                Inscrire un véhicule
+              </button>
+            )}
             <label className="relative min-w-[190px] flex-1 sm:flex-none">
               <span className="sr-only">Rechercher dans le registre</span>
               <input

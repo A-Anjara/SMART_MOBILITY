@@ -15,12 +15,12 @@ export const entityModules = {
       { key: "status", label: "Statut" },
     ],
     rows: [
-      { id: 1, plate: "TOA-2041-A", municipalNumber: "TMT-BJJ-2455", ownerCin: "301011088123", chassis: "MD2A45BZ987650001", type: "Bajaj / Tuk-tuk", owner: "Hery Raveloson", sector: "Centre-ville", status: "En attente", statusKey: "pending" },
-      { id: 2, plate: "TOA-1986-B", municipalNumber: "TMT-CP-6124", ownerCin: "301021045678", chassis: "CP-TMT-2026-0098", type: "Pousse-pousse", owner: "Tiana Randria", sector: "Ankirihiry", status: "Conforme", statusKey: "compliant" },
-      { id: 3, plate: "TOA-2173-A", municipalNumber: "TMT-BJJ-2454", ownerCin: "301031067890", chassis: "MD2A45BZ987654322", type: "Bajaj / Tuk-tuk", owner: "Mamy Rakoto", sector: "Tanambao V", status: "Non conforme", statusKey: "non-compliant" },
-      { id: 4, plate: "TOA-1902-C", municipalNumber: "TMT-BJJ-2453", ownerCin: "301041023456", chassis: "MD2A45BZ987654323", type: "Bajaj / Tuk-tuk", owner: "Fara Andriam", sector: "Morafeno", status: "Conforme", statusKey: "compliant" },
-      { id: 5, plate: "TOA-2210-B", municipalNumber: "TMT-CP-6123", ownerCin: "301051034567", chassis: "CP-TMT-2026-0088", type: "Pousse-pousse", owner: "Lova Rakotondrabe", sector: "Bazary Kely", status: "Contrôle requis", statusKey: "review" },
-      { id: 6, plate: "TOA-1844-A", municipalNumber: "TMT-BJJ-2452", ownerCin: "301061078901", chassis: "MD2A45BZ987654324", type: "Bajaj / Tuk-tuk", owner: "Nantenaina Rabe", sector: "Ankirihiry", status: "Conforme", statusKey: "compliant" },
+      { id: 1, plate: "TOA-2041-A", municipalNumber: "TMT-BJJ-2455", ownerCin: "301011088123", chassis: "MD2A45BZ987650001", type: "Bajaj / Tuk-tuk", owner: "Hery Raveloson", sector: "Centre-ville", status: "Expiré", statusKey: "expired" },
+      { id: 2, plate: "TOA-1986-B", municipalNumber: "TMT-CP-6124", ownerCin: "301021045678", chassis: "CP-TMT-2026-0098", type: "Pousse-pousse", owner: "Tiana Randria", sector: "Ankirihiry", status: "En règle", statusKey: "in-rule" },
+      { id: 3, plate: "TOA-2173-A", municipalNumber: "TMT-BJJ-2454", ownerCin: "301031067890", chassis: "MD2A45BZ987654322", type: "Bajaj / Tuk-tuk", owner: "Mamy Rakoto", sector: "Tanambao V", status: "Expiré", statusKey: "expired" },
+      { id: 4, plate: "TOA-1902-C", municipalNumber: "TMT-BJJ-2453", ownerCin: "301041023456", chassis: "MD2A45BZ987654323", type: "Bajaj / Tuk-tuk", owner: "Fara Andriam", sector: "Morafeno", status: "En règle", statusKey: "in-rule" },
+      { id: 5, plate: "TOA-2210-B", municipalNumber: "TMT-CP-6123", ownerCin: "301051034567", chassis: "CP-TMT-2026-0088", type: "Pousse-pousse", owner: "Lova Rakotondrabe", sector: "Bazary Kely", status: "Expiré", statusKey: "expired" },
+      { id: 6, plate: "TOA-1844-A", municipalNumber: "TMT-BJJ-2452", ownerCin: "301061078901", chassis: "MD2A45BZ987654324", type: "Bajaj / Tuk-tuk", owner: "Nantenaina Rabe", sector: "Ankirihiry", status: "En règle", statusKey: "in-rule" },
     ],
   },
   applications: {

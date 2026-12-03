@@ -7,6 +7,7 @@ import ForecastsPage from "./pages/ForecastsPage"
 import SettingsPage from "./pages/SettingsPage"
 import SimulationPage from "./pages/SimulationPage"
 import TrafficPage from "./pages/TrafficPage"
+import VehicleRegistrationPage from "./pages/VehicleRegistrationPage"
 import { navigationGroups } from "./data/dashboardData"
 import { entityModules } from "./data/moduleData"
 
@@ -23,12 +24,20 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [registeredVehicles, setRegisteredVehicles] = useState([])
   const activeItem = navigationGroups.flatMap((group) => group.items).find((item) => item.id === activeSection)
-  const pageTitle = activeSection === "dashboard" ? "Tableau de bord" : activeItem?.label ?? "Tableau de bord"
+  const pageTitle =
+    activeSection === "dashboard"
+      ? "Tableau de bord"
+      : activeSection === "vehicleRegistration"
+        ? "Inscription d'un véhicule"
+        : activeItem?.label ?? "Tableau de bord"
   const pageSubtitle =
     activeSection === "dashboard"
       ? "Vue globale de la mobilité urbaine de Toamasina"
-      : entityModules[activeSection]?.description ?? sectionSubtitles[activeSection] ?? "Espace d’administration SMART MOBILITY 501"
+      : activeSection === "vehicleRegistration"
+        ? "Création d'un dossier de véhicule"
+        : entityModules[activeSection]?.description ?? sectionSubtitles[activeSection] ?? "Espace d’administration SMART MOBILITY 501"
 
   function navigateTo(section) {
     setActiveSection(section)
@@ -39,7 +48,7 @@ function App() {
   return (
     <div className="min-h-screen bg-[#FFFDF9] text-[#334155]">
       <Sidebar
-        activeSection={activeSection}
+        activeSection={activeSection === "vehicleRegistration" ? "vehicles" : activeSection}
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onCollapse={() => setCollapsed((value) => !value)}
@@ -63,8 +72,30 @@ function App() {
 
         {activeSection === "dashboard" ? (
           <Dashboard onNavigate={navigateTo} searchTerm={searchTerm} />
+        ) : activeSection === "vehicleRegistration" ? (
+          <VehicleRegistrationPage
+            onCancel={() => navigateTo("vehicles")}
+            onRegister={(vehicle) => {
+              const registrationDate = new Intl.DateTimeFormat("fr-FR", {
+                dateStyle: "medium",
+                timeZone: "Indian/Antananarivo",
+              }).format(new Date())
+              setRegisteredVehicles((current) => [{
+                ...vehicle,
+                id: Date.now(),
+                registrationDate,
+              }, ...current])
+              navigateTo("vehicles")
+            }}
+          />
         ) : entityModules[activeSection] ? (
-          <EntityManagementPage key={activeSection} section={activeSection} searchTerm={searchTerm} />
+          <EntityManagementPage
+            additionalRows={activeSection === "vehicles" ? registeredVehicles : []}
+            key={activeSection}
+            onNavigate={navigateTo}
+            section={activeSection}
+            searchTerm={searchTerm}
+          />
         ) : activeSection === "traffic" ? (
           <TrafficPage />
         ) : activeSection === "forecasts" ? (
