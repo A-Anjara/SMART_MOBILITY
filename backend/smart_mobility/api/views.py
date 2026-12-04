@@ -1,0 +1,286 @@
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.views.decorators.http import require_http_methods
+from django.views.decorators.csrf import ensure_csrf_cookie
+from .models import Chauffeur, Localite, Personne, Proprietaire, Vehicule
+
+
+@require_http_methods(["GET"])
+def vehicules_resume_api(request):
+    vehicules = list(
+        Vehicule.objects
+        .select_related(
+            "proprietaire__personne",
+            "proprietaire__localite",
+            "chauffeur_principal__personne",
+        )
+        .order_by("-date_enregistrement")
+    )
+
+    nombre_expires = sum(
+        vehicule.statut_global == "EXPIRE"
+        for vehicule in vehicules
+    )
+
+    liste_vehicules = []
+    for vehicule in vehicules:
+        owner_person = vehicule.proprietaire.personne
+        localite = (
+            str(vehicule.proprietaire.localite)
+            if vehicule.proprietaire.localite_id
+            else vehicule.proprietaire.adresse_exacte
+        )
+        est_expire = vehicule.statut_global == "EXPIRE"
+        liste_vehicules.append({
+            "id": vehicule.pk,
+            "type": vehicule.categorie,
+            "type_label": vehicule.get_categorie_display(),
+            "plate": vehicule.plaque_immatriculation or "—",
+            "municipalNumber": vehicule.numero_municipal,
+            "chassis": vehicule.numero_chassis,
+            "owner": f"{owner_person.prenom} {owner_person.nom}",
+            "ownerCin": owner_person.numero_cin,
+            "phone": owner_person.telephone,
+            "district": localite or "—",
+            "sector": localite or "—",
+            "status": "Expiré" if est_expire else "En règle",
+            "statusKey": "expired" if est_expire else "in-rule",
+            "registrationDate": vehicule.date_enregistrement.strftime("%d/%m/%Y"),
+            "date_inscription": vehicule.date_enregistrement.strftime("%Y-%m-%d %H:%M:%S"),
+        })
+
+    return JsonResponse({
+        "total_vehicules": len(vehicules),
+        "total_vehicules_expires": nombre_expires,
+        "vehicules": liste_vehicules,
+    }, status=200)
+
+
+class VehiculeInscriptionForm(forms.Form):
+    categorie = forms.ChoiceField(choices=Vehicule.CATEGORIE_CHOICES)
+    numero_chassis = forms.CharField(max_length=50)
+    plaque_immatriculation = forms.CharField(max_length=20, required=False)
+    numero_carte_grise = forms.CharField(max_length=50, required=False)
+    numero_carte_violette = forms.CharField(max_length=50, required=False)
+    type_licence = forms.ChoiceField(
+        choices=[("", "---------"), *Vehicule.LICENCE_CHOICES], required=False
+    )
+    date_expiration_licence = forms.DateField(required=False, input_formats=["%Y-%m-%d"])
+    date_expiration_assurance = forms.DateField(required=False, input_formats=["%Y-%m-%d"])
+    date_expiration_visite_technique = forms.DateField(required=False, input_formats=["%Y-%m-%d"])
+    annee_patente = forms.IntegerField(required=False, min_value=1)
+    annee_vignette_communale = forms.IntegerField(required=False, min_value=1)
+    date_expiration_visite_communale = forms.DateField(required=False, input_formats=["%Y-%m-%d"])
+
+    proprietaire_nom = forms.CharField(max_length=100)
+    proprietaire_prenom = forms.CharField(max_length=100)
+    proprietaire_cin = forms.CharField(max_length=20)
+    proprietaire_telephone = forms.CharField(max_length=20)
+    arrondissement = forms.CharField(max_length=100, required=False)
+    fokontany = forms.CharField(max_length=100, required=False)
+    adresse_exacte = forms.CharField(max_length=255, required=False)
+
+    conducteur_identique = forms.BooleanField(required=False)
+    conducteur_nom = forms.CharField(max_length=100, required=False)
+    conducteur_prenom = forms.CharField(max_length=100, required=False)
+    conducteur_cin = forms.CharField(max_length=20, required=False)
+    conducteur_telephone = forms.CharField(max_length=20, required=False)
+    photo_conducteur = forms.ImageField()
+    numero_certificat_capacite = forms.CharField(max_length=50)
+    numero_permis_a = forms.CharField(max_length=50, required=False)
+
+    cahier_charges_general_signe = forms.ChoiceField(
+        choices=[("true", "Oui"), ("false", "Non")]
+    )
+    cahier_charges_particulier_signe = forms.ChoiceField(
+        choices=[("true", "Oui"), ("false", "Non")], required=False
+    )
+    attestation_conformite = forms.ChoiceField(
+        choices=[("true", "Oui"), ("false", "Non")], required=False
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data:
+            return cleaned_data
+
+        if cleaned_data.get("conducteur_identique"):
+            for suffix in ("nom", "prenom", "cin", "telephone"):
+                cleaned_data[f"conducteur_{suffix}"] = cleaned_data.get(
+                    f"proprietaire_{suffix}", ""
+                )
+        else:
+            for suffix in ("nom", "prenom", "cin", "telephone"):
+                field = f"conducteur_{suffix}"
+                if not cleaned_data.get(field):
+                    self.add_error(field, "Ce champ est obligatoire.")
+
+        category = cleaned_data.get("categorie")
+        required_fields = {
+            "TUK_TUK": (
+                "plaque_immatriculation",
+                "numero_carte_grise",
+                "type_licence",
+                "date_expiration_licence",
+                "date_expiration_assurance",
+                "date_expiration_visite_technique",
+                "annee_patente",
+                "numero_permis_a",
+                "cahier_charges_particulier_signe",
+            ),
+            "CYCLO_POUSSE": (
+                "annee_vignette_communale",
+                "date_expiration_visite_communale",
+            ),
+        }
+        for field in required_fields.get(category, ()):
+            if not cleaned_data.get(field):
+                self.add_error(field, "Ce champ est obligatoire pour cette catégorie.")
+
+        if category == "TUK_TUK" and cleaned_data.get("type_licence") == "DEFINITIVE":
+            for field in ("numero_carte_violette", "attestation_conformite"):
+                if not cleaned_data.get(field):
+                    self.add_error(field, "Obligatoire pour une licence définitive.")
+
+        if bool(cleaned_data.get("arrondissement")) != bool(cleaned_data.get("fokontany")):
+            self.add_error("fokontany", "Renseignez l'arrondissement et le fokontany.")
+
+        return cleaned_data
+
+
+@ensure_csrf_cookie
+@require_http_methods(["GET"])
+def csrf_token_api(request):
+    return JsonResponse({"csrfToken": get_token(request)})
+
+
+@require_http_methods(["GET"])
+def localites_api(request):
+    localites = list(
+        Localite.objects
+        .filter(actif=True)
+        .order_by("arrondissement", "fokontany")
+        .values("arrondissement", "fokontany")
+    )
+    return JsonResponse({"localites": localites}, status=200)
+
+
+@require_http_methods(["POST"])
+def inscrire_vehicule_api(request):
+    form = VehiculeInscriptionForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
+
+    data = form.cleaned_data
+    owner_cin = data["proprietaire_cin"]
+    driver_cin = data["conducteur_cin"]
+    identity_cins = {owner_cin, driver_cin}
+    if Personne.objects.filter(numero_cin__in=identity_cins).exists():
+        return JsonResponse(
+            {"errors": {"cin": [{"message": "Un profil existe déjà avec ce numéro CIN."}]}},
+            status=409,
+        )
+    if not data["conducteur_identique"] and owner_cin == driver_cin:
+        return JsonResponse(
+            {"errors": {"conducteur_cin": [{"message": "Le CIN du conducteur doit être différent."}]}},
+            status=400,
+        )
+    if Vehicule.objects.filter(numero_chassis=data["numero_chassis"]).exists():
+        return JsonResponse(
+            {"errors": {"numero_chassis": [{"message": "Ce numéro de châssis est déjà enregistré."}]}},
+            status=409,
+        )
+    plate = data.get("plaque_immatriculation")
+    if plate and Vehicule.objects.filter(plaque_immatriculation=plate).exists():
+        return JsonResponse(
+            {"errors": {"plaque_immatriculation": [{"message": "Cette immatriculation est déjà enregistrée."}]}},
+            status=409,
+        )
+
+    try:
+        with transaction.atomic():
+            owner_person = Personne.objects.create(
+                nom=data["proprietaire_nom"],
+                prenom=data["proprietaire_prenom"],
+                numero_cin=owner_cin,
+                telephone=data["proprietaire_telephone"],
+            )
+            if data["conducteur_identique"]:
+                driver_person = owner_person
+            else:
+                driver_person = Personne.objects.create(
+                    nom=data["conducteur_nom"],
+                    prenom=data["conducteur_prenom"],
+                    numero_cin=driver_cin,
+                    telephone=data["conducteur_telephone"],
+                )
+
+            location = None
+            if data.get("arrondissement") and data.get("fokontany"):
+                location, _ = Localite.objects.get_or_create(
+                    arrondissement=data["arrondissement"],
+                    fokontany=data["fokontany"],
+                )
+            owner = Proprietaire.objects.create(
+                personne=owner_person,
+                localite=location,
+                adresse_exacte=data.get("adresse_exacte", ""),
+            )
+            driver = Chauffeur.objects.create(
+                personne=driver_person,
+                photo=data["photo_conducteur"],
+                numero_permis_a=data.get("numero_permis_a") or None,
+                numero_certificat_capacite=data["numero_certificat_capacite"],
+            )
+            vehicle = Vehicule.objects.create(
+                categorie=data["categorie"],
+                numero_chassis=data["numero_chassis"],
+                proprietaire=owner,
+                chauffeur_principal=driver,
+                cahier_charges_general_signe=data["cahier_charges_general_signe"] == "true",
+                cahier_charges_particulier_signe=data.get("cahier_charges_particulier_signe") == "true",
+                plaque_immatriculation=plate or None,
+                numero_carte_grise=data.get("numero_carte_grise") or None,
+                numero_carte_violette=data.get("numero_carte_violette") or None,
+                attestation_conformite=data.get("attestation_conformite") == "true",
+                type_licence=data.get("type_licence") or None,
+                date_expiration_licence=data.get("date_expiration_licence"),
+                date_expiration_assurance=data.get("date_expiration_assurance"),
+                date_expiration_visite_technique=data.get("date_expiration_visite_technique"),
+                annee_patente=data.get("annee_patente"),
+                annee_vignette_communale=data.get("annee_vignette_communale"),
+                date_expiration_visite_communale=data.get("date_expiration_visite_communale"),
+            )
+    except IntegrityError:
+        return JsonResponse(
+            {"error": "Une donnée unique (CIN, châssis ou immatriculation) a été enregistrée entre-temps."},
+            status=409,
+        )
+    except ValidationError as error:
+        return JsonResponse({"error": "; ".join(error.messages)}, status=400)
+
+    status_expired = vehicle.statut_global == "EXPIRE"
+    localite = str(owner.localite) if owner.localite_id else owner.adresse_exacte
+    return JsonResponse(
+        {
+            "vehicle": {
+                "id": vehicle.pk,
+                "plate": vehicle.plaque_immatriculation or "—",
+                "municipalNumber": vehicle.numero_municipal,
+                "chassis": vehicle.numero_chassis,
+                "type": vehicle.get_categorie_display(),
+                "owner": f"{owner_person.prenom} {owner_person.nom}",
+                "ownerCin": owner_person.numero_cin,
+                "phone": owner_person.telephone,
+                "sector": localite or "—",
+                "status": "Expiré" if status_expired else "En règle",
+                "statusKey": "expired" if status_expired else "in-rule",
+                "registrationDate": vehicle.date_enregistrement.strftime("%d/%m/%Y"),
+            },
+            "conformityErrors": vehicle.controle_conformite["erreur"],
+        },
+        status=201,
+    )
