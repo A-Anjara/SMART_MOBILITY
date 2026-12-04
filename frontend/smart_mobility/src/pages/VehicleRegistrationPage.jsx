@@ -352,7 +352,7 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
                   }}
                   value={arrondissement}
                 >
-                  <option value="">Choisir un arrondissement</option>
+                  <option value="">Choisir un arrondissements</option>
                   {arrondissements.map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
               </FormField>
@@ -368,7 +368,7 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
                   <option value="">Choisir un fokontany</option>
                   {fokontanyOptions.map((option) => (
                     <option key={option.id} value={option.id}>
-                      {option.fokontSany}
+                      {option.fokontany}
                     </option>
                   ))}
                 </select>

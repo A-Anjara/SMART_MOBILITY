@@ -125,9 +125,9 @@ export default function Dashboard({ onNavigate, searchTerm }) {
 
       <section aria-label="Analyses du parc" className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <RegistrationChart />
+          <RegistrationChart vehicules={apiData.vehicules} />
         </div>
-        <VehicleDistribution />
+        <VehicleDistribution vehicules={apiData.vehicules} />
       </section>
 
       <section aria-label="Alertes et inscriptions" className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-12">

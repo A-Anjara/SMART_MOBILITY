@@ -27,3 +27,36 @@ export function calculerEvolutionMensuelle(listeVehicules) {
     trend: estPositif ? "positive" : "negative",
   }
 }
+
+const NOMS_MOIS = [
+  "Jan.", "Fév.", "Mars", "Avr.", "Mai", "Juin",
+  "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc.",
+]
+
+/**
+ * Génère les 12 derniers mois glissants et compte le nombre d'inscriptions
+ * par mois à partir de la date_inscription des véhicules.
+ */
+export function calculerInscriptionsParMois(listeVehicules = [], nbMois = 12) {
+  const maintenant = new Date()
+  const resultat = []
+
+  for (let i = nbMois - 1; i >= 0; i--) {
+    const dateCible = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1)
+    const annee = dateCible.getFullYear()
+    const mois = dateCible.getMonth()
+
+    const count = listeVehicules.filter((v) => {
+      if (!v.date_inscription) return false
+      const d = new Date(v.date_inscription)
+      return d.getFullYear() === annee && d.getMonth() === mois
+    }).length
+
+    resultat.push({
+      month: NOMS_MOIS[mois],
+      registrations: count,
+    })
+  }
+
+  return resultat
+}

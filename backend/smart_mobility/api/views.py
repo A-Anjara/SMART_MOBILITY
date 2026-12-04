@@ -75,7 +75,7 @@ class VehiculeInscriptionForm(forms.Form):
     proprietaire_telephone = forms.CharField(max_length=20)
     arrondissement = forms.CharField(max_length=100, required=False)
     localite_id = forms.ModelChoiceField(
-        queryset=Localite.objects.filter(actif=True),
+        queryset=Localite.objects.filter(),
         required=False,
     )
     adresse_exacte = forms.CharField(max_length=255, required=False)
@@ -144,6 +144,8 @@ class VehiculeInscriptionForm(forms.Form):
 
         arrondissement = cleaned_data.get("arrondissement")
         localite = cleaned_data.get("localite_id")
+        
+        print(cleaned_data)
         if bool(arrondissement) != bool(localite):
             self.add_error("localite_id", "Renseignez l'arrondissement et le fokontany.")
         elif localite and localite.arrondissement != arrondissement:
@@ -156,22 +158,22 @@ class VehiculeInscriptionForm(forms.Form):
 @require_http_methods(["GET"])
 def localites_api(request):
     localites = list(
-        Localite.objects
-        .filter()
-        .order_by("arrondissement", "fokontany", "code", "id")
-        .values("id", "code", "arrondissement", "fokontany")
-
+        Localite.objects.filter().order_by("arrondissement", "fokontany", "id").values("id", "arrondissement", "fokontany")
     )
     return JsonResponse({"localites": localites}, status=200)
+
 
 @csrf_exempt
 @require_http_methods(["POST"])
 def inscrire_vehicule_api(request):
+    print("Here")
     form = VehiculeInscriptionForm(request.POST, request.FILES)
+    
     if not form.is_valid():
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
 
     data = form.cleaned_data
+    print(data)
     owner_cin = data["proprietaire_cin"]
     driver_cin = data["conducteur_cin"]
     identity_cins = {owner_cin, driver_cin}
@@ -276,3 +278,66 @@ def inscrire_vehicule_api(request):
         },
         status=201,
     )
+
+
+
+@require_http_methods(["GET"])
+def detail_vehicule_api(request, vehicule_id):
+    print("Heere1")
+    try:
+        v = Vehicule.objects.select_related(
+            "proprietaire__personne",
+            "proprietaire__localite",
+            "chauffeur_principal__personne",
+        ).get(pk=vehicule_id)
+    except Vehicule.DoesNotExist:
+        return JsonResponse({"error": "Véhicule introuvable."}, status=404)
+
+    controle = v.controle_conformite
+    est_expire = controle["estBloque"]
+    owner_person = v.proprietaire.personne
+    driver_person = v.chauffeur_principal.personne
+    localite = str(v.proprietaire.localite) if v.proprietaire.localite_id else v.proprietaire.adresse_exacte
+    print("Heere")
+    photo_url = None
+    if v.chauffeur_principal.photo:
+        photo_url = request.build_absolute_uri(v.chauffeur_principal.photo.url)
+
+    return JsonResponse({
+        "id": v.pk,
+        "plate": v.plaque_immatriculation or "—",
+        "municipalNumber": v.numero_municipal,
+        "chassis": v.numero_chassis,
+        "qrTokenVehicule": v.qr_token_vehicule,
+        "type": v.get_categorie_display(),
+        "typeKey": v.categorie,
+        "status": "Expiré" if est_expire else "En règle",
+        "statusKey": "expired" if est_expire else "in-rule",
+        "estBloque": est_expire,
+        "conformityErrors": controle["erreur"],  # <-- La liste exacte des raisons d'expiration !
+        "registrationDate": v.date_enregistrement.strftime("%d/%m/%Y"),
+        "dateExpirationEstimee": v.date_expiration_estimee.strftime("%d/%m/%Y") if v.date_expiration_estimee else "—",
+        "owner": f"{owner_person.prenom} {owner_person.nom}",
+        "ownerCin": owner_person.numero_cin,
+        "phone": owner_person.telephone,
+        "sector": localite or "—",
+        "adresseExacte": v.proprietaire.adresse_exacte or "—",
+        "driver": f"{driver_person.prenom} {driver_person.nom}",
+        "driverCin": driver_person.numero_cin,
+        "driverPhone": driver_person.telephone,
+        "driverPhoto": photo_url,
+        "permisA": v.chauffeur_principal.numero_permis_a or "—",
+        "certificatCapacite": v.chauffeur_principal.numero_certificat_capacite or "—",
+        "documents": {
+            "carteGrise": v.numero_carte_grise or "—",
+            "carteViolette": v.numero_carte_violette or "—",
+            "typeLicence": v.get_type_licence_display() if v.type_licence else "—",
+            "expirationLicence": v.date_expiration_licence.strftime("%d/%m/%Y") if v.date_expiration_licence else "—",
+            "expirationAssurance": v.date_expiration_assurance.strftime("%d/%m/%Y") if v.date_expiration_assurance else "—",
+            "expirationVisite": v.date_expiration_visite_technique.strftime("%d/%m/%Y") if v.date_expiration_visite_technique else "—",
+            "anneePatente": v.annee_patente or "—",
+            "anneeVignette": v.annee_vignette_communale or "—",
+            "expirationVisiteCommunale": v.date_expiration_visite_communale.strftime("%d/%m/%Y") if v.date_expiration_visite_communale else "—",
+        }
+    }, status=200)
+

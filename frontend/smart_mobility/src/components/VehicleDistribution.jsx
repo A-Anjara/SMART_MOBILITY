@@ -1,7 +1,4 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
-import { vehicleDistribution } from "../data/dashboardData"
-
-const totalVehicles = vehicleDistribution.reduce((sum, item) => sum + item.value, 0)
 
 function DistributionTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
@@ -16,7 +13,22 @@ function DistributionTooltip({ active, payload }) {
   )
 }
 
-export default function VehicleDistribution() {
+export default function VehicleDistribution({ vehicules = [] }) {
+  const totalTukTuks = vehicules.filter((v) => v.type === "TUK_TUK").length
+  const totalCycloPousses = vehicules.filter((v) => v.type === "CYCLO_POUSSE").length
+  const totalVehicles = totalTukTuks + totalCycloPousses
+
+  const distributionData = [
+    { name: "Bajaj / Tuk-tuk", value: totalTukTuks, color: "#FDE047" },
+    { name: "Pousse-pousses", value: totalCycloPousses, color: "#60A5FA" },
+  ]
+
+  // Données de repli pour garder un anneau gris visible si la base contient 0 véhicule
+  const chartData =
+    totalVehicles > 0
+      ? distributionData
+      : [{ name: "Aucun véhicule", value: 1, color: "#E2E8F0" }]
+
   return (
     <section className="h-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(51,65,85,0.035)] sm:p-6">
       <div>
@@ -29,19 +41,19 @@ export default function VehicleDistribution() {
             <Pie
               cx="50%"
               cy="50%"
-              data={vehicleDistribution}
+              data={chartData}
               dataKey="value"
               innerRadius={58}
               outerRadius={82}
-              paddingAngle={3}
+              paddingAngle={totalVehicles > 0 ? 3 : 0}
               stroke="#FFFFFF"
               strokeWidth={3}
             >
-              {vehicleDistribution.map((item) => (
+              {chartData.map((item) => (
                 <Cell fill={item.color} key={item.name} />
               ))}
             </Pie>
-            <Tooltip content={<DistributionTooltip />} />
+            {totalVehicles > 0 && <Tooltip content={<DistributionTooltip />} />}
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -52,8 +64,9 @@ export default function VehicleDistribution() {
         </div>
       </div>
       <div className="mt-1 space-y-3">
-        {vehicleDistribution.map((item) => {
-          const percentage = Math.round((item.value / totalVehicles) * 100)
+        {distributionData.map((item) => {
+          const percentage =
+            totalVehicles > 0 ? Math.round((item.value / totalVehicles) * 100) : 0
           return (
             <div className="flex items-center justify-between gap-3" key={item.name}>
               <div className="flex min-w-0 items-center gap-2">

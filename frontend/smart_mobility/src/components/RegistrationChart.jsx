@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { registrationData } from "../data/dashboardData"
+import { calculerInscriptionsParMois } from "../utils/dashboard"
 
 const periods = [
   { id: "12", label: "12 mois" },
@@ -29,8 +29,11 @@ function RegistrationTooltip({ active, payload, label }) {
   )
 }
 
-export default function RegistrationChart() {
+export default function RegistrationChart({ vehicules = [] }) {
   const [period, setPeriod] = useState("12")
+
+  // Calcul dynamique des 12 derniers mois depuis l'API
+  const registrationData = calculerInscriptionsParMois(vehicules, 12)
   const visibleData = registrationData.slice(-Number(period))
   const total = visibleData.reduce((sum, item) => sum + item.registrations, 0)
 
@@ -77,6 +80,7 @@ export default function RegistrationChart() {
               tickMargin={12}
             />
             <YAxis
+              allowDecimals={false}
               axisLine={false}
               tick={{ fill: "#94A3B8", fontSize: 10 }}
               tickLine={false}
