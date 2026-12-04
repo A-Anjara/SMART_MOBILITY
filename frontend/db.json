@@ -1,0 +1,44 @@
+{
+  "vehicles": [
+    {
+      "id": 1,
+      "nom": "Rakoto",
+      "prenom": "Jean",
+      "proprietaire": "Rakoto Jean",
+      "matricule": "TUK-0001-TMM",
+      "hash": "9cd65e9ce4d5475070410fc1132263b741bb50572bd36727a5f5f63e6adf5e8d"
+    },
+    {
+      "id": 2,
+      "nom": "Rabe",
+      "prenom": "Paul",
+      "proprietaire": "Coopérative Fanilo",
+      "matricule": "POU-0042-TMM",
+      "hash": "2f31e282ec2aaa79fd527bcd5e4acdd0b7e7d02eb9ec3b9b003c8ceb5297251f"
+    },
+    {
+      "id": 3,
+      "nom": "Randria",
+      "prenom": "Hery",
+      "proprietaire": "Razafy Naina",
+      "matricule": "TUK-0017-TMM",
+      "hash": "e7e03d1d7fff2b4043e5b18bbb4d75e47284b25badbe99dc6391777dfa1dd41d"
+    },
+    {
+      "id": 4,
+      "nom": "Andry",
+      "prenom": "Fidy",
+      "proprietaire": "Andry Fidy",
+      "matricule": "TUK-0033-TMM",
+      "hash": "50d32a1bb17bbaa0b6147e656dd8b16d01d033a047a6e7e24c24d87c1fdd1707"
+    },
+    {
+      "id": 5,
+      "nom": "Solo",
+      "prenom": "Mamy",
+      "proprietaire": "Rasoa Vola",
+      "matricule": "POU-0108-TMM",
+      "hash": "98376bd00876752f49dd2b2a05dda23762242186c50f201d307c43d2d092af7a"
+    }
+  ]
+}
