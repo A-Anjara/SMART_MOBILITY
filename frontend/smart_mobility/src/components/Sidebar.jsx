@@ -1,19 +1,11 @@
 import {
-  BrainCircuit,
   CarFront,
-  ChartNoAxesCombined,
-  ClipboardList,
-  ContactRound,
-  Files,
   LayoutDashboard,
   Menu,
   MoveRight,
   PanelLeftClose,
   ScanLine,
-  Settings2,
   ShieldCheck,
-  SlidersHorizontal,
-  UsersRound,
   X,
 } from "lucide-react"
 import { navigationGroups } from "../data/dashboardData"
@@ -21,15 +13,7 @@ import { navigationGroups } from "../data/dashboardData"
 const icons = {
   LayoutDashboard,
   CarFront,
-  ClipboardList,
-  UsersRound,
-  Files,
   ScanLine,
-  ChartNoAxesCombined,
-  BrainCircuit,
-  SlidersHorizontal,
-  ContactRound,
-  Settings2,
 }
 
 export default function Sidebar({

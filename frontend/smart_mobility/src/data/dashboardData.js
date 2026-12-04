@@ -4,25 +4,7 @@ export const navigationGroups = [
     items: [
       { id: "dashboard", label: "Tableau de bord", icon: "LayoutDashboard" },
       { id: "vehicles", label: "Véhicules", icon: "CarFront" },
-      { id: "applications", label: "Demandes d'inscription", icon: "ClipboardList" },
-      { id: "people", label: "Propriétaires et conducteurs", icon: "UsersRound" },
-      { id: "documents", label: "Documents réglementaires", icon: "Files" },
       { id: "controls", label: "Contrôles", icon: "ScanLine" },
-    ],
-  },
-  {
-    label: "PILOTAGE",
-    items: [
-      { id: "traffic", label: "Analyse des flux", icon: "ChartNoAxesCombined" },
-      { id: "forecasts", label: "Prévisions IA", icon: "BrainCircuit" },
-      { id: "simulation", label: "Simulation et recommandations", icon: "SlidersHorizontal" },
-    ],
-  },
-  {
-    label: "ADMINISTRATION",
-    items: [
-      { id: "agents", label: "Utilisateurs et agents", icon: "ContactRound" },
-      { id: "settings", label: "Paramètres", icon: "Settings2" },
     ],
   },
 ]

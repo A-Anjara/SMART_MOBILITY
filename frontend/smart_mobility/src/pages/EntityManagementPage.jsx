@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Eye,
+  Pencil,
   Plus,
   TriangleAlert,
   X,
@@ -28,7 +29,12 @@ const vehicleColumns = [
   { key: "status", label: "Statut" },
 ]
 
-export default function EntityManagementPage({ onNavigate, searchTerm = "" }) {
+export default function EntityManagementPage({
+  editedVehicles = {},
+  onEditVehicle,
+  onNavigate,
+  searchTerm = "",
+}) {
   const [rows, setRows] = useState([])
   const [isLoadingVehicles, setIsLoadingVehicles] = useState(true)
   const [vehiclesError, setVehiclesError] = useState("")
@@ -52,7 +58,9 @@ export default function EntityManagementPage({ onNavigate, searchTerm = "" }) {
           setRows(
             data.vehicules.map((vehicle) => ({
               ...vehicle,
+              typeCode: vehicle.type,
               type: vehicle.type_label,
+              ...editedVehicles[vehicle.id],
             }))
           )
         }
@@ -69,7 +77,7 @@ export default function EntityManagementPage({ onNavigate, searchTerm = "" }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [editedVehicles])
 
   // Appel API pour charger les détails complets + raisons d'expiration au clic sur "Détails"
   async function handleOpenDetails(row) {
@@ -274,14 +282,26 @@ export default function EntityManagementPage({ onNavigate, searchTerm = "" }) {
                     </td>
                   ))}
                   <td className="whitespace-nowrap py-3.5 text-right">
-                    <button
-                      aria-label={`Voir les détails de ${row.municipalNumber}`}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[10px] font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-[#334155]"
-                      onClick={() => handleOpenDetails(row)}
-                    >
-                      <Eye size={13} />
-                      Détails
-                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        aria-label={`Voir les détails de ${row.municipalNumber}`}
+                        className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-[#334155]"
+                        onClick={() => handleOpenDetails(row)}
+                        title="Voir les détails"
+                        type="button"
+                      >
+                        <Eye size={15} />
+                      </button>
+                      <button
+                        aria-label={`Modifier ${row.municipalNumber}`}
+                        className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-[#334155]"
+                        onClick={() => onEditVehicle(row)}
+                        title="Modifier"
+                        type="button"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
