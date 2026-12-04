@@ -11,8 +11,11 @@ from .models import Chauffeur, Localite, Personne, Proprietaire, Vehicule
 @require_http_methods(["GET"])
 def vehicules_resume_api(request):
     vehicules = list(
-        Vehicule.objects
-        .order_by("-date_enregistrement")
+        Vehicule.objects.select_related(
+            "proprietaire__personne",
+            "proprietaire__localite",
+            "chauffeur_principal__personne",
+        ).order_by("-date_enregistrement")
     )
 
     nombre_expires = sum(
@@ -23,12 +26,14 @@ def vehicules_resume_api(request):
     liste_vehicules = []
     for vehicule in vehicules:
         owner_person = vehicule.proprietaire.personne
-        localite = (
-            str(vehicule.proprietaire.localite)
-            if vehicule.proprietaire.localite_id
+        loc = vehicule.proprietaire.localite
+        localite_texte = (
+            str(loc)
+            if loc
             else vehicule.proprietaire.adresse_exacte
         )
         est_expire = vehicule.statut_global == "EXPIRE"
+
         liste_vehicules.append({
             "id": vehicule.pk,
             "type": vehicule.categorie,
@@ -39,12 +44,24 @@ def vehicules_resume_api(request):
             "owner": f"{owner_person.prenom} {owner_person.nom}",
             "ownerCin": owner_person.numero_cin,
             "phone": owner_person.telephone,
-            "district": localite or "—",
-            "sector": localite or "—",
+            "localite": {
+                "arrondissement": loc.arrondissement if loc else None,
+                "fokontany": loc.fokontany if loc else None,
+                "adresse_exacte": vehicule.proprietaire.adresse_exacte or None,
+            },
+            "arrondissement": loc.arrondissement if loc else "—",
+            "fokontany": loc.fokontany if loc else "—",
+            "district": localite_texte or "—",
+            "sector": localite_texte or "—",
             "status": "Expiré" if est_expire else "En règle",
             "statusKey": "expired" if est_expire else "in-rule",
             "registrationDate": vehicule.date_enregistrement.strftime("%d/%m/%Y"),
             "date_inscription": vehicule.date_enregistrement.strftime("%Y-%m-%d %H:%M:%S"),
+            "date_expiration_estimee": (
+                vehicule.date_expiration_estimee.strftime("%Y-%m-%d")
+                if vehicule.date_expiration_estimee
+                else None
+            ),
         })
 
     return JsonResponse({
@@ -52,6 +69,7 @@ def vehicules_resume_api(request):
         "total_vehicules_expires": nombre_expires,
         "vehicules": liste_vehicules,
     }, status=200)
+
 
 class VehiculeInscriptionForm(forms.Form):
     categorie = forms.ChoiceField(choices=Vehicule.CATEGORIE_CHOICES)
@@ -145,7 +163,7 @@ class VehiculeInscriptionForm(forms.Form):
         arrondissement = cleaned_data.get("arrondissement")
         localite = cleaned_data.get("localite_id")
         
-        print(cleaned_data)
+        
         if bool(arrondissement) != bool(localite):
             self.add_error("localite_id", "Renseignez l'arrondissement et le fokontany.")
         elif localite and localite.arrondissement != arrondissement:
@@ -166,14 +184,14 @@ def localites_api(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def inscrire_vehicule_api(request):
-    print("Here")
+    
     form = VehiculeInscriptionForm(request.POST, request.FILES)
     
     if not form.is_valid():
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
 
     data = form.cleaned_data
-    print(data)
+    
     owner_cin = data["proprietaire_cin"]
     driver_cin = data["conducteur_cin"]
     identity_cins = {owner_cin, driver_cin}
@@ -283,7 +301,7 @@ def inscrire_vehicule_api(request):
 
 @require_http_methods(["GET"])
 def detail_vehicule_api(request, vehicule_id):
-    print("Heere1")
+    
     try:
         v = Vehicule.objects.select_related(
             "proprietaire__personne",
@@ -298,7 +316,7 @@ def detail_vehicule_api(request, vehicule_id):
     owner_person = v.proprietaire.personne
     driver_person = v.chauffeur_principal.personne
     localite = str(v.proprietaire.localite) if v.proprietaire.localite_id else v.proprietaire.adresse_exacte
-    print("Heere")
+    
     photo_url = None
     if v.chauffeur_principal.photo:
         photo_url = request.build_absolute_uri(v.chauffeur_principal.photo.url)
