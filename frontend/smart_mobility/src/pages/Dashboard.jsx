@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import {
   CarFront,
   ScanLine,
@@ -10,10 +11,34 @@ import RegistrationChart from "../components/RegistrationChart"
 import StatCard from "../components/StatCard"
 import VehicleDistribution from "../components/VehicleDistribution"
 import { stats } from "../data/dashboardData"
+import { API_URL } from "../config/api"
+import { calculerEvolutionMensuelle } from "../utils/dashboard"
 
 const statIcons = { CarFront, ShieldAlert, ScanLine, TriangleAlert }
 
 export default function Dashboard({ onNavigate, searchTerm }) {
+
+  const [apiData , setApiData] = useState({"total_vehicules":0 , "vehicules":[]});
+
+  useEffect(() => {
+
+    fetch(`${API_URL}/api/vehicules/`)
+      .then((res) => res.json())
+      .then((data) => {
+        setApiData(data)
+        setIsConnected(true)
+      })
+      .catch(() => setIsConnected(false))
+
+  }, [])
+
+  const listeBajaj = apiData.vehicules.filter((v) => v.type === "TUK_TUK")
+  const listePousses = apiData.vehicules.filter((v) => v.type === "CYCLO_POUSSE")
+
+  const evoTotal = calculerEvolutionMensuelle(apiData.vehicules)
+  const evoBajaj = calculerEvolutionMensuelle(listeBajaj)
+  const evoPousses = calculerEvolutionMensuelle(listePousses)
+
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-7 sm:py-8 lg:px-10">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -31,10 +56,53 @@ export default function Dashboard({ onNavigate, searchTerm }) {
         </div>
       </div>
 
+      {/* Implémentation directe des 4 StatCards sans passer par dashboardData.js */}
       <section aria-label="Statistiques clés" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <StatCard Icon={statIcons[stat.icon]} key={stat.title} stat={stat} />
-        ))}
+        <StatCard
+          Icon={CarFront}
+          stat={{
+            title: "Véhicules recensés",
+            value: apiData.total_vehicules,
+            ...evoTotal,
+            color: "#334155",
+            tint: "#F1F5F9",
+          }}
+        />
+
+        <StatCard
+          Icon={CarFront}
+          stat={{
+            title: "Bajaj / Tuk-tuks",
+            value: listeBajaj.length,
+            ...evoBajaj,
+            color: "#334155",
+            tint: "#FEF9C3",
+          }}
+        />
+
+        <StatCard
+          Icon={ScanLine}
+          stat={{
+            title: "Cyclo-pousses",
+            value: listePousses.length,
+            ...evoPousses,
+            color: "#60A5FA",
+            tint: "#EFF6FF",
+          }}
+        />
+
+        <StatCard
+          Icon={TriangleAlert}
+          stat={{
+            title: "Véhicules expirés",
+            value: 0,
+            change: "0 %",
+            comparison: "vs. mois dernier",
+            trend: "positive",
+            color: "#F87171",
+            tint: "#FEF0EF",
+          }}
+        />
       </section>
 
       <section aria-label="Analyses du parc" className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">

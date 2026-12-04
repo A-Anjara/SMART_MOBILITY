@@ -118,36 +118,78 @@ class Vehicule(models.Model):
         super().save(*args, **kwargs)
 
     @property
-    def statut_global(self):
+    def controle_conformite(self):
+        """
+        Retourne un dictionnaire strict :
+        {
+            "estBloque": True/False,
+            "erreur": ["Liste précise des anomalies..."]
+        }
+        """
+        erreurs = []
         aujourd_hui = date.today()
         annee_actuelle = aujourd_hui.year
+        chf = self.chauffeur_principal
 
+        # 1. Blocage administratif prioritaire (Fourrière, Vol, Sanction CUT)
+        if self.est_suspendu:
+            raison = self.motif_suspension or "Suspension administrative / Mise en fourrière"
+            erreurs.append(f"Véhicule immobilisé : {raison}")
+
+        # 2. Contrôle strict de l'identité du Chauffeur
+        if not chf.photo:
+            erreurs.append("La photo officielle du chauffeur est manquante")
+        if not chf.numero_certificat_capacite:
+            erreurs.append("Le certificat de capacité du chauffeur est manquant")
+
+        # 3. Contrôle commun
+        if not self.cahier_charges_general_signe:
+            erreurs.append("Le cahier des charges général doit être signé")
+
+        # 4. Contrôles spécifiques TUK-TUK / BAJAJ
         if self.categorie == 'TUK_TUK':
-            if (
-                self.cahier_charges_general_signe
-                and self.cahier_charges_particulier_signe
-                and self.date_expiration_licence and self.date_expiration_licence >= aujourd_hui
-                and self.date_expiration_assurance and self.date_expiration_assurance >= aujourd_hui
-                and self.date_expiration_visite_technique and self.date_expiration_visite_technique >= aujourd_hui
-                and self.annee_patente and self.annee_patente >= annee_actuelle
-            ):
-                return 'EN_REGLE'
-            return 'EXPIRE'
+            if not chf.numero_permis_a:
+                erreurs.append("Le permis de conduire catégorie A est obligatoire")
+            if not self.plaque_immatriculation:
+                erreurs.append("La plaque d'immatriculation doit être renseignée")
+            if not self.numero_carte_grise:
+                erreurs.append("La carte grise est obligatoire")
+            if not self.cahier_charges_particulier_signe:
+                erreurs.append("Le cahier des charges particulier doit être signé")
 
+            if not self.type_licence:
+                erreurs.append("Aucune licence de mise en circulation n'a été attribuée")
+            elif self.type_licence == 'DEFINITIVE':
+                if not self.numero_carte_violette:
+                    erreurs.append("La carte violette est obligatoire pour une licence définitive")
+                if not self.attestation_conformite:
+                    erreurs.append("L'attestation de conformité doit être validée")
+
+            if not self.date_expiration_licence or self.date_expiration_licence < aujourd_hui:
+                erreurs.append("La licence municipale doit être renouvelée (expirée)")
+            if not self.date_expiration_assurance or self.date_expiration_assurance < aujourd_hui:
+                erreurs.append("L'assurance transport doit être à jour (expirée)")
+            if not self.date_expiration_visite_technique or self.date_expiration_visite_technique < aujourd_hui:
+                erreurs.append("La visite technique doit être renouvelée (expirée)")
+            if not self.annee_patente or self.annee_patente < annee_actuelle:
+                erreurs.append("La patente annuelle doit être payée pour l'année en cours")
+
+        # 5. Contrôles spécifiques CYCLO-POUSSE
         elif self.categorie == 'CYCLO_POUSSE':
-            visite_ok = (
-                self.date_expiration_visite_communale is None
-                or self.date_expiration_visite_communale >= aujourd_hui
-            )
-            if (
-                self.cahier_charges_general_signe
-                and self.annee_vignette_communale and self.annee_vignette_communale >= annee_actuelle
-                and visite_ok
-            ):
-                return 'EN_REGLE'
-            return 'EXPIRE'
+            if not self.annee_vignette_communale or self.annee_vignette_communale < annee_actuelle:
+                erreurs.append("La vignette communale annuelle doit être payée")
+            if not self.date_expiration_visite_communale or self.date_expiration_visite_communale < aujourd_hui:
+                erreurs.append("La visite technique communale doit être à jour")
 
-        return 'EXPIRE'
+        return {
+            "estBloque": len(erreurs) > 0,
+            "erreur": erreurs
+        }
+
+    @property
+    def statut_global(self):
+        return 'EXPIRE' if self.controle_conformite["estBloque"] else 'EN_REGLE'
+
 
     def __str__(self):
         return f"{self.numero_municipal} ({self.statut_global})"
