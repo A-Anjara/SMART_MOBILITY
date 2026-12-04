@@ -18,17 +18,36 @@ export default function Dashboard({ onNavigate, searchTerm }) {
     total_vehicules_expires: 0,
     vehicules: [],
   })
+  const [isLoadingVehicles, setIsLoadingVehicles] = useState(true)
+  const [vehiclesError, setVehiclesError] = useState("")
 
   useEffect(() => {
+    let cancelled = false
     fetch(`${API_URL}/api/vehicules/`)
       .then((response) => {
+        if (!response.headers.get("content-type")?.includes("application/json")) {
+          throw new Error(`Réponse inattendue de l'API véhicules (HTTP ${response.status}).`)
+        }
         if (!response.ok) {
           throw new Error(`Erreur HTTP ${response.status} lors du chargement des véhicules`)
         }
         return response.json()
       })
-      .then(setApiData)
-      .catch((error) => console.error("Erreur API véhicules :", error))
+      .then((data) => {
+        if (!cancelled) setApiData(data)
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setVehiclesError(error instanceof Error ? error.message : "Impossible de charger les véhicules.")
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingVehicles(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const listeBajaj = apiData.vehicules.filter((v) => v.type === "TUK_TUK")
@@ -50,8 +69,8 @@ export default function Dashboard({ onNavigate, searchTerm }) {
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-medium text-slate-500">
-          <span className="size-1.5 rounded-full bg-[#2DD48F]" />
-          Données de démonstration
+          <span className={`size-1.5 rounded-full ${vehiclesError ? "bg-rose-500" : isLoadingVehicles ? "bg-amber-400" : "bg-[#2DD48F]"}`} />
+          {vehiclesError ? "Base de données indisponible" : isLoadingVehicles ? "Chargement du registre..." : "Registre véhicules PostgreSQL"}
         </div>
       </div>
 
@@ -116,7 +135,13 @@ export default function Dashboard({ onNavigate, searchTerm }) {
           <AlertPanel onViewAll={() => onNavigate("controls")} />
         </div>
         <div className="min-w-0 xl:col-span-8">
-          <RecentVehicles onViewAll={() => onNavigate("vehicles")} searchTerm={searchTerm} />
+          <RecentVehicles
+            error={vehiclesError}
+            isLoading={isLoadingVehicles}
+            onViewAll={() => onNavigate("vehicles")}
+            searchTerm={searchTerm}
+            vehicles={apiData.vehicules}
+          />
         </div>
       </section>
 

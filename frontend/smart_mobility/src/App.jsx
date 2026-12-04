@@ -24,7 +24,6 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [registeredVehicles, setRegisteredVehicles] = useState([])
   const activeItem = navigationGroups.flatMap((group) => group.items).find((item) => item.id === activeSection)
   const pageTitle =
     activeSection === "dashboard"
@@ -75,22 +74,10 @@ function App() {
         ) : activeSection === "vehicleRegistration" ? (
           <VehicleRegistrationPage
             onCancel={() => navigateTo("vehicles")}
-            onRegister={(vehicle) => {
-              const registrationDate = new Intl.DateTimeFormat("fr-FR", {
-                dateStyle: "medium",
-                timeZone: "Indian/Antananarivo",
-              }).format(new Date())
-              setRegisteredVehicles((current) => [{
-                ...vehicle,
-                id: Date.now(),
-                registrationDate,
-              }, ...current])
-              navigateTo("vehicles")
-            }}
+            onRegister={() => navigateTo("vehicles")}
           />
         ) : entityModules[activeSection] ? (
           <EntityManagementPage
-            additionalRows={activeSection === "vehicles" ? registeredVehicles : []}
             key={activeSection}
             onNavigate={navigateTo}
             section={activeSection}

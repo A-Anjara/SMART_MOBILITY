@@ -1,30 +1,28 @@
 import { useMemo, useState } from "react"
 import { ArrowUpRight, CarFront, ChevronDown, Search, X } from "lucide-react"
-import { recentVehicles } from "../data/dashboardData"
 
 const statusStyles = {
   "in-rule": "bg-[#E8FBF2] text-emerald-700",
   expired: "bg-[#FEF0EF] text-rose-600",
 }
 
-export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
+export default function RecentVehicles({ error = "", isLoading = false, onViewAll, searchTerm = "", vehicles = [] }) {
   const [filter, setFilter] = useState("all")
   const [selectedVehicle, setSelectedVehicle] = useState(null)
   const [localSearch, setLocalSearch] = useState("")
-  const searchTerms = [searchTerm, localSearch]
-    .map((term) => term.trim().toLocaleLowerCase("fr"))
-    .filter(Boolean)
 
-  const filteredVehicles = useMemo(
-    () =>
-      recentVehicles.filter((vehicle) => {
+  const filteredVehicles = useMemo(() => {
+    const searchTerms = [searchTerm, localSearch]
+      .map((term) => term.trim().toLocaleLowerCase("fr"))
+      .filter(Boolean)
+
+    return vehicles.filter((vehicle) => {
         const matchesFilter = filter === "all" || vehicle.statusKey === filter
-        const searchableText = `${vehicle.plate} ${vehicle.municipalNumber ?? ""} ${vehicle.ownerCin ?? ""} ${vehicle.chassis ?? ""} ${vehicle.type} ${vehicle.owner} ${vehicle.district}`.toLocaleLowerCase("fr")
+        const searchableText = `${vehicle.plate} ${vehicle.municipalNumber ?? ""} ${vehicle.ownerCin ?? ""} ${vehicle.chassis ?? ""} ${vehicle.type_label} ${vehicle.owner} ${vehicle.district}`.toLocaleLowerCase("fr")
         const matchesSearch = searchTerms.every((term) => searchableText.includes(term))
         return matchesFilter && matchesSearch
-      }),
-    [filter, localSearch, searchTerm],
-  )
+      })
+  }, [filter, localSearch, searchTerm, vehicles])
 
   return (
     <>
@@ -82,7 +80,7 @@ export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
                     <p>{vehicle.plate}</p>
                     <p className="mt-1 text-[9px] font-medium text-slate-400">{vehicle.municipalNumber}</p>
                   </td>
-                  <td className="whitespace-nowrap py-3.5 pr-3 text-[10px] text-slate-500">{vehicle.type}</td>
+                  <td className="whitespace-nowrap py-3.5 pr-3 text-[10px] text-slate-500">{vehicle.type_label}</td>
                   <td className="whitespace-nowrap py-3.5 pr-3">
                     <p className="text-[10px] font-medium text-slate-600">{vehicle.owner}</p>
                     <p className="mt-1 text-[9px] text-slate-400">CIN {vehicle.ownerCin}</p>
@@ -104,10 +102,24 @@ export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
                   </td>
                 </tr>
               ))}
-              {filteredVehicles.length === 0 && (
+              {isLoading && (
                 <tr>
                   <td className="py-10 text-center text-xs text-slate-400" colSpan={6}>
-                    Aucun véhicule ne correspond à cette recherche.
+                    Chargement des véhicules depuis PostgreSQL...
+                  </td>
+                </tr>
+              )}
+              {error && !isLoading && (
+                <tr>
+                  <td className="py-10 text-center text-xs text-rose-600" colSpan={6}>{error}</td>
+                </tr>
+              )}
+              {!isLoading && !error && filteredVehicles.length === 0 && (
+                <tr>
+                  <td className="py-10 text-center text-xs text-slate-400" colSpan={6}>
+                    {vehicles.length === 0
+                      ? "Aucun véhicule n'est enregistré dans la base."
+                      : "Aucun véhicule ne correspond à cette recherche."}
                   </td>
                 </tr>
               )}
@@ -117,7 +129,9 @@ export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
 
         <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
           <p className="text-[10px] text-slate-400">
-            {filteredVehicles.length} inscription{filteredVehicles.length !== 1 ? "s" : ""} affichée{filteredVehicles.length !== 1 ? "s" : ""}
+            {isLoading
+              ? "Chargement..."
+              : `${filteredVehicles.length} inscription${filteredVehicles.length !== 1 ? "s" : ""} affichée${filteredVehicles.length !== 1 ? "s" : ""}`}
           </p>
           <button
             className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#334155] hover:text-slate-500"
@@ -163,7 +177,7 @@ export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
             </div>
             <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
               {[
-                ["Type", selectedVehicle.type],
+                ["Type", selectedVehicle.type_label],
                 ["N° municipal", selectedVehicle.municipalNumber],
                 ["CIN propriétaire", selectedVehicle.ownerCin],
                 ["Châssis", selectedVehicle.chassis],
@@ -180,7 +194,7 @@ export default function RecentVehicles({ onViewAll, searchTerm = "" }) {
               ))}
             </dl>
             <p className="mt-6 rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] leading-relaxed text-slate-500">
-              Données fictives de démonstration — aucun dossier réel n’est consulté.
+              Dossier du véhicule chargé depuis la base de données.
             </p>
           </section>
         </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   ArrowDownToLine,
   Check,
@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react"
 import ModuleMetricCard from "../components/ModuleMetricCard"
+import { API_URL } from "../config/api"
 import { entityModules } from "../data/moduleData"
 
 import {
@@ -55,15 +56,78 @@ const statusStyles = {
   inactive: "bg-slate-100 text-slate-500",
 }
 
-export default function EntityManagementPage({ additionalRows = [], onNavigate, section, searchTerm = "" }) {
+export default function EntityManagementPage({ onNavigate, section, searchTerm = "" }) {
   const config = entityModules[section]
-  const [rows, setRows] = useState(() => [...additionalRows, ...config.rows])
+  const [rows, setRows] = useState(() => section === "vehicles" ? [] : config.rows)
+  const [isLoadingVehicles, setIsLoadingVehicles] = useState(section === "vehicles")
+  const [vehiclesError, setVehiclesError] = useState("")
   const [localSearch, setLocalSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [selectedRow, setSelectedRow] = useState(null)
   const [message, setMessage] = useState("")
 
+  useEffect(() => {
+    if (section !== "vehicles") return undefined
+
+    let cancelled = false
+    fetch(`${API_URL}/api/vehicules/`, { credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.headers.get("content-type")?.includes("application/json")) {
+          throw new Error(`Réponse inattendue de l'API véhicules (HTTP ${response.status}).`)
+        }
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP ${response.status} lors du chargement des véhicules.`)
+        }
+        return response.json()
+      })
+      .then((data) => {
+        if (!Array.isArray(data.vehicules)) {
+          throw new Error("La réponse de l'API ne contient pas la liste des véhicules.")
+        }
+        if (!cancelled) {
+          setRows(data.vehicules.map((vehicle) => ({
+            ...vehicle,
+            type: vehicle.type_label,
+          })))
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setVehiclesError(error instanceof Error ? error.message : "Impossible de charger les véhicules.")
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingVehicles(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [section])
+
   const statuses = [...new Set(rows.map((row) => row.status))]
+  const expiredVehicleCount = rows.filter((row) => row.statusKey === "expired").length
+  const vehicleTypeCount = new Set(rows.map((row) => row.type)).size
+  const metrics = section === "vehicles"
+    ? [
+        {
+          ...config.metrics[0],
+          value: isLoadingVehicles ? "—" : rows.length,
+          note: "dans PostgreSQL",
+        },
+        {
+          ...config.metrics[1],
+          label: "Véhicules expirés",
+          value: isLoadingVehicles ? "—" : expiredVehicleCount,
+          note: "selon la conformité",
+        },
+        {
+          ...config.metrics[2],
+          value: isLoadingVehicles ? "—" : String(vehicleTypeCount).padStart(2, "0"),
+          note: "catégories enregistrées",
+        },
+      ]
+    : config.metrics
   const filteredRows = useMemo(() => {
     const query = `${searchTerm} ${localSearch}`.trim().toLocaleLowerCase("fr")
     return rows.filter((row) => {
@@ -110,12 +174,12 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-500">{config.description}</p>
         </div>
         <span className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-medium text-slate-500">
-          Extrait de démonstration
+          {section === "vehicles" ? "Registre PostgreSQL" : "Extrait de démonstration"}
         </span>
       </div>
 
       <section aria-label="Indicateurs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {config.metrics.map((metric) => (
+        {metrics.map((metric) => (
           <ModuleMetricCard Icon={iconComponents[metric.icon] ?? BadgeCheck} key={metric.label} metric={metric} />
         ))}
       </section>
@@ -125,7 +189,7 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
           <div>
             <h2 className="text-sm font-bold text-[#334155]">Registre</h2>
             <p className="mt-1 text-[11px] text-slate-400">
-              {filteredRows.length} résultat{filteredRows.length !== 1 ? "s" : ""} dans l'extrait affiché
+              {filteredRows.length} résultat{filteredRows.length !== 1 ? "s" : ""} {section === "vehicles" ? "dans le registre" : "dans l'extrait affiché"}
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -191,7 +255,21 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filteredRows.map((row) => (
+              {section === "vehicles" && isLoadingVehicles && (
+                <tr>
+                  <td className="py-12 text-center text-xs text-slate-400" colSpan={config.columns.length + 1}>
+                    Chargement des véhicules depuis PostgreSQL...
+                  </td>
+                </tr>
+              )}
+              {section === "vehicles" && vehiclesError && (
+                <tr>
+                  <td className="py-12 text-center text-xs text-rose-600" colSpan={config.columns.length + 1}>
+                    {vehiclesError}
+                  </td>
+                </tr>
+              )}
+              {!isLoadingVehicles && !vehiclesError && filteredRows.map((row) => (
                 <tr className="transition hover:bg-[#FFFDF9]" key={row.id}>
                   {config.columns.map((column) => (
                     <td className="whitespace-nowrap py-3.5 pr-4 text-[10px] text-slate-600" key={column.key}>
@@ -199,6 +277,11 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
                         <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[9px] font-semibold ${statusStyles[row.statusKey] ?? "bg-slate-100 text-slate-600"}`}>
                           <span className="size-1.5 rounded-full bg-current" />
                           {row.status}
+                        </span>
+                      ) : column.key === "plate" ? (
+                        <span className="font-bold tracking-wide text-[#334155]">
+                          <span>{row.plate}</span>
+                          <span className="mt-1 block text-[9px] font-medium text-slate-400">{row.municipalNumber}</span>
                         </span>
                       ) : (
                         <span className={column.key === "plate" || column.key === "reference" ? "font-bold tracking-wide text-[#334155]" : ""}>
@@ -241,10 +324,12 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
                   </td>
                 </tr>
               ))}
-              {filteredRows.length === 0 && (
+              {!isLoadingVehicles && !vehiclesError && filteredRows.length === 0 && (
                 <tr>
                   <td className="py-12 text-center text-xs text-slate-400" colSpan={config.columns.length + 1}>
-                    Aucun élément ne correspond aux filtres.
+                    {section === "vehicles" && rows.length === 0
+                      ? "Aucun véhicule n'est enregistré dans la base."
+                      : "Aucun élément ne correspond aux filtres."}
                   </td>
                 </tr>
               )}
@@ -252,7 +337,9 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
           </table>
         </div>
         <p className="mt-4 border-t border-slate-100 pt-3 text-[10px] text-slate-400">
-          Les actions sont locales à cette démonstration et ne modifient aucune donnée serveur.
+          {section === "vehicles"
+            ? "Les véhicules et leur statut sont chargés depuis la base de données."
+            : "Les actions sont locales à cette démonstration et ne modifient aucune donnée serveur."}
         </p>
       </section>
 
@@ -293,7 +380,9 @@ export default function EntityManagementPage({ additionalRows = [], onNavigate, 
               ))}
             </dl>
             <p className="mt-6 rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] leading-relaxed text-slate-500">
-              Informations fictives fournies à titre de démonstration.
+              {section === "vehicles"
+                ? "Fiche du véhicule enregistrée dans la base de données."
+                : "Informations fictives fournies à titre de démonstration."}
             </p>
           </section>
         </div>

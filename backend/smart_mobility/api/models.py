@@ -6,6 +6,7 @@ from django.db import models
 class Localite(models.Model):
     arrondissement = models.CharField(max_length=100)
     fokontany = models.CharField(max_length=100)
+    actif = models.BooleanField(default=True)
 
     class Meta:
         verbose_name = "Localité"
@@ -131,22 +132,17 @@ class Vehicule(models.Model):
         annee_actuelle = aujourd_hui.year
         chf = self.chauffeur_principal
 
-        # 1. Blocage administratif prioritaire (Fourrière, Vol, Sanction CUT)
-        if self.est_suspendu:
-            raison = self.motif_suspension or "Suspension administrative / Mise en fourrière"
-            erreurs.append(f"Véhicule immobilisé : {raison}")
-
-        # 2. Contrôle strict de l'identité du Chauffeur
+        # 1. Contrôle strict de l'identité du Chauffeur
         if not chf.photo:
             erreurs.append("La photo officielle du chauffeur est manquante")
         if not chf.numero_certificat_capacite:
             erreurs.append("Le certificat de capacité du chauffeur est manquant")
 
-        # 3. Contrôle commun
+        # 2. Contrôle commun
         if not self.cahier_charges_general_signe:
             erreurs.append("Le cahier des charges général doit être signé")
 
-        # 4. Contrôles spécifiques TUK-TUK / BAJAJ
+        # 3. Contrôles spécifiques TUK-TUK / BAJAJ
         if self.categorie == 'TUK_TUK':
             if not chf.numero_permis_a:
                 erreurs.append("Le permis de conduire catégorie A est obligatoire")
@@ -174,7 +170,7 @@ class Vehicule(models.Model):
             if not self.annee_patente or self.annee_patente < annee_actuelle:
                 erreurs.append("La patente annuelle doit être payée pour l'année en cours")
 
-        # 5. Contrôles spécifiques CYCLO-POUSSE
+        # 4. Contrôles spécifiques CYCLO-POUSSE
         elif self.categorie == 'CYCLO_POUSSE':
             if not self.annee_vignette_communale or self.annee_vignette_communale < annee_actuelle:
                 erreurs.append("La vignette communale annuelle doit être payée")
