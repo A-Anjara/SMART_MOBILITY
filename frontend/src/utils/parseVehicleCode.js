@@ -1,20 +1,46 @@
-const TOKEN_REGEX = /^[A-Za-z0-9_-]{4,256}$/;
+/**
+ * Sérialise un objet JSON de manière déterministe (clés triées récursivement, sans espaces)
+ * pour correspondre exactement à `json.dumps(payload, sort_keys=True, separators=(",", ":"))` côté Django.
+ */
+export function canonicalJsonStringify(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJsonStringify(item)).join(",")}]`;
+  }
+  const sortedKeys = Object.keys(value).sort();
+  const entries = sortedKeys.map(
+    (k) => `${JSON.stringify(k)}:${canonicalJsonStringify(value[k])}`
+  );
+  return `{${entries.join(",")}}`;
+}
 
+/**
+ * Parse le contenu brut scanné par la caméra.
+ * Retourne { payloadSansSignature, signatureBase64, rawPayload } ou null si invalide.
+ */
 export function parseVehicleCode(raw) {
   if (!raw) return null;
   const text = String(raw).trim();
 
-  // Cas 1 : un lien (https://...?code=HASH ou .../HASH)
-  if (/^https?:\/\//i.test(text)) {
-    const fromQuery = text.match(/[?&]code=([^&#]+)/i);
-    if (fromQuery) {
-      const value = decodeURIComponent(fromQuery[1]).trim();
-      return TOKEN_REGEX.test(value) ? value : null;
-    }
-    const lastSegment = text.split(/[?#]/)[0].split("/").filter(Boolean).pop();
-    return lastSegment && TOKEN_REGEX.test(lastSegment) ? lastSegment : null;
-  }
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object") return null;
 
-  // Cas 2 : un hash seul (on ne change jamais la casse)
-  return TOKEN_REGEX.test(text) ? text : null;
+    const { sig, ...dataWithoutSig } = parsed;
+
+    // Vérification minimale des champs attendus du ticket SMART MOBILITY 501
+    if (!sig || typeof sig !== "string" || !dataWithoutSig.num || !dataWithoutSig.cin) {
+      return null;
+    }
+
+    return {
+      payload: dataWithoutSig,
+      signatureBase64: sig,
+      canonicalMessage: canonicalJsonStringify(dataWithoutSig),
+    };
+  } catch {
+    return null;
+  }
 }

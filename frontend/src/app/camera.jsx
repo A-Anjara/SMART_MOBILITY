@@ -79,22 +79,26 @@ export default function CameraScreen() {
       return;
     }
 
-    setVerifying(true);
+        setVerifying(true);
     try {
       const result = await verifyVehicle(code);
       router.replace({
         pathname: "/result",
-        params: { code, vehicle: JSON.stringify(result.vehicle) },
+        params: {
+          code: code.payload.num,
+          scanResult: JSON.stringify(result),
+        },
       });
     } catch (error) {
       Alert.alert(
         "Vérification impossible",
-        error?.message || "Une erreur est survenue lors de la vérification.",
+        error?.message || "Une erreur est survenue lors du décodage.",
         [{ text: "Réessayer", onPress: resetScan }],
       );
     } finally {
       setVerifying(false);
     }
+
   };
 
   // 1. Lecture du statut de permission

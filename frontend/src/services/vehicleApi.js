@@ -1,84 +1,124 @@
-import db from "../../db.json"; // fallback offline / simulation interne
+import nacl from "tweetnacl";
 
-const API_HOST = process.env.EXPO_PUBLIC_API_HOST?.replace(/\/$/, "");
-const API_STYLE = process.env.EXPO_PUBLIC_API_STYLE || "json-server";
-const USE_MOCK = !API_HOST;
-const TIMEOUT_MS = 10000;
+// Mettez ici la clé publique générée par votre backend (ou via .env EXPO_PUBLIC_ED25519_PUBLIC_KEY)
+const PUBLIC_KEY_B64 ="ABijmNt2nwiQHRQ4GgJJcG1oaL2QeZ2wJQyTXL1EP7U=";
 
-export class ApiError extends Error {
-  // code : "NOT_FOUND" | "NETWORK" | "TIMEOUT" | "SERVER"
-  constructor(code, message) {
-    super(message);
-    this.code = code;
+function base64ToUint8Array(base64) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const clean = base64.replace(/[^A-Za-z0-9+/=]/g, "");
+  const len = clean.length;
+  let bufferLength = (len * 3) / 4;
+  if (clean[len - 1] === "=") bufferLength--;
+  if (clean[len - 2] === "=") bufferLength--;
+
+  const bytes = new Uint8Array(bufferLength);
+  let p = 0;
+
+  for (let i = 0; i < len; i += 4) {
+    const encoded1 = chars.indexOf(clean[i]);
+    const encoded2 = chars.indexOf(clean[i + 1]);
+    const encoded3 = chars.indexOf(clean[i + 2]);
+    const encoded4 = chars.indexOf(clean[i + 3]);
+
+    bytes[p++] = (encoded1 << 2) | (encoded2 >> 4);
+    if (encoded3 !== 64 && encoded3 !== -1) {
+      bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2);
+    }
+    if (encoded4 !== 64 && encoded4 !== -1) {
+      bytes[p++] = ((encoded3 & 3) << 6) | (encoded4 & 63);
+    }
   }
+  return bytes;
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/* ---------- 1. SIMULATION INTERNE ---------- */
-async function mockVerify(hash) {
-  await wait(1200);
-  const vehicle = db.vehicles.find((item) => item.hash === hash);
-  if (!vehicle) throw new ApiError("NOT_FOUND", "Véhicule introuvable");
-  return { valid: true, vehicle };
+function stringToUtf8Bytes(str) {
+  const encoded = unescape(encodeURIComponent(str));
+  const bytes = new Uint8Array(encoded.length);
+  for (let i = 0; i < encoded.length; i++) {
+    bytes[i] = encoded.charCodeAt(i);
+  }
+  return bytes;
 }
 
-/* ---------- 2. RÉSEAU LOCAL OU API RÉELLE ---------- */
-async function remoteVerify(hash) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+function isDateExpired(dateStr) {
+  if (!dateStr) return true;
+  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  return String(dateStr) < today;
+}
 
+/**
+ * Vérifie hors-ligne la signature Ed25519 du QR code et contrôle toutes les dates d'expiration.
+ */
+export async function verifyVehicle(parsedQr) {
+  if (!parsedQr || !parsedQr.canonicalMessage || !parsedQr.signatureBase64) {
+    throw new Error("Format de QR code invalide.");
+  }
+
+  let isAuthentic = false;
   try {
-    let response;
+    const messageBytes = stringToUtf8Bytes(parsedQr.canonicalMessage);
+    const signatureBytes = base64ToUint8Array(parsedQr.signatureBase64);
+    const publicKeyBytes = base64ToUint8Array(PUBLIC_KEY_B64);
 
-    if (API_STYLE === "json-server") {
-      response = await fetch(
-        `${API_HOST}/vehicles?hash=${encodeURIComponent(hash)}`,
-        { headers: { Accept: "application/json" }, signal: controller.signal },
-      );
-
-      if (!response.ok) {
-        throw new ApiError("SERVER", `Erreur serveur (${response.status})`);
-      }
-
-      const vehicles = await response.json();
-      if (!Array.isArray(vehicles) || vehicles.length === 0) {
-        throw new ApiError("NOT_FOUND", "Véhicule introuvable");
-      }
-      return { valid: true, vehicle: vehicles[0] };
+    if (publicKeyBytes.length !== 32 || signatureBytes.length !== 64) {
+      throw new Error("Clé publique ou signature mal formée.");
     }
 
-    response = await fetch(`${API_HOST}/api/vehicles/verify`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ hash }),
-      signal: controller.signal,
-    });
-
-    if (response.status === 404) {
-      throw new ApiError("NOT_FOUND", "Véhicule introuvable");
-    }
-    if (!response.ok) {
-      throw new ApiError("SERVER", `Erreur serveur (${response.status})`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    if (error.name === "AbortError") {
-      throw new ApiError("TIMEOUT", "Le serveur met trop de temps à répondre");
-    }
-    throw new ApiError("NETWORK", "Impossible de joindre le serveur");
-  } finally {
-    clearTimeout(timer);
+    isAuthentic = nacl.sign.detached.verify(
+      messageBytes,
+      signatureBytes,
+      publicKeyBytes
+    );
+  } catch {
+    isAuthentic = false;
   }
-}
 
-export function verifyVehicle(hash) {
-  return USE_MOCK ? mockVerify(hash) : remoteVerify(hash);
-}
+  // Si la signature ne correspond pas aux données du QR code -> QR code falsifié !
+  if (!isAuthentic) {
+    return {
+      authentic: false,
+      expired: true,
+      errors: ["Signature cryptographique invalide : ce QR code est falsifié ou non officiel."],
+      vehicle: parsedQr.payload,
+    };
+  }
 
-export const isMockMode = USE_MOCK;
+  // Vérification des dates d'expiration encodées dans le QR code
+  const p = parsedQr.payload;
+  const docs = p.docs || {};
+  const errors = [];
+  const currentYear = new Date().getFullYear();
+
+  if (p.exp && isDateExpired(p.exp)) {
+    errors.push(`Validité globale expirée depuis le ${p.exp}`);
+  }
+
+  if (p.cat === "TUK_TUK") {
+    if (!docs.lic || isDateExpired(docs.lic)) {
+      errors.push(`Licence municipale expirée (${docs.lic || "manquante"})`);
+    }
+    if (!docs.ass || isDateExpired(docs.ass)) {
+      errors.push(`Assurance transport expirée (${docs.ass || "manquante"})`);
+    }
+    if (!docs.vt || isDateExpired(docs.vt)) {
+      errors.push(`Visite technique expirée (${docs.vt || "manquante"})`);
+    }
+    if (!docs.pat || Number(docs.pat) < currentYear) {
+      errors.push(`Patente annuelle non à jour (${docs.pat || "manquante"})`);
+    }
+  } else if (p.cat === "CYCLO_POUSSE") {
+    if (!docs.vig || Number(docs.vig) < currentYear) {
+      errors.push(`Vignette communale non à jour (${docs.vig || "manquante"})`);
+    }
+    if (!docs.vc || isDateExpired(docs.vc)) {
+      errors.push(`Visite communale expirée (${docs.vc || "manquante"})`);
+    }
+  }
+
+  return {
+    authentic: true,
+    expired: errors.length > 0,
+    errors,
+    vehicle: p,
+  };
+}

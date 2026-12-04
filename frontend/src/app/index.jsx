@@ -18,7 +18,6 @@ import {
   BadgeCheck,
 } from "lucide-react-native";
 
-import BottomNavigation from "../components/BottomNavigation";
 import "../global.css";
 import { useRouter } from "expo-router"; 
 
@@ -238,7 +237,7 @@ export default function ScannerScreen() {
         </Pressable>
       </View>
 
-      <BottomNavigation />
+      
     </SafeAreaView>
   );
 }
