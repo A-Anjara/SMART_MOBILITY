@@ -1,47 +1,49 @@
 import { useState } from "react"
 import Header from "./components/Header"
 import Sidebar from "./components/Sidebar"
-import Dashboard from "./pages/Dashboard"
+import Accueil from "./pages/Accueil"
 import ControlsPage from "./pages/ControlsPage"
+import Dashboard from "./pages/Dashboard"
 import EntityManagementPage from "./pages/EntityManagementPage"
 import SettingsPage from "./pages/SettingsPage"
 import VehicleEditPage from "./pages/VehicleEditPage"
 import VehicleRegistrationPage from "./pages/VehicleRegistrationPage"
-import { navigationGroups } from "./data/dashboardData"
-import { entityModules } from "./data/moduleData"
 
-const sectionSubtitles = {
-  traffic: "Analyse des flux et des secteurs de circulation",
-  forecasts: "Projections indicatives pour la mobilité urbaine",
-  simulation: "Évaluez des scénarios de régulation",
-  settings: "Préférences de l'espace administratif",
+const pageMetadata = {
+  dashboard: {
+    title: "Tableau de bord",
+    subtitle: "Vue globale de la mobilité urbaine de Toamasina",
+  },
+  vehicles: {
+    title: "Parc de véhicules",
+    subtitle: "Registre officiel des Tuk-Tuks et Cyclo-pousses de Toamasina",
+  },
+  vehicleRegistration: {
+    title: "Inscription d'un véhicule",
+    subtitle: "Création d'un dossier de véhicule, propriétaire et conducteur",
+  },
+  vehicleEdit: {
+    title: "Modifier un véhicule",
+    subtitle: "Mise à jour et renouvellement des autorisations du dossier",
+  },
+  controls: {
+    title: "Contrôles & Alertes",
+    subtitle: "Suivi des non-conformités et vérifications terrain",
+  },
+  settings: {
+    title: "Paramètres",
+    subtitle: "Préférences de l'espace administratif CUT",
+  },
 }
 
 function App() {
-  const [activeSection, setActiveSection] = useState("dashboard")
+  // Démarre sur la page d'accueil 3D ; passe à "dashboard" au clic sur "Accès administration"
+  const [activeSection, setActiveSection] = useState("accueil")
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [editingVehicle, setEditingVehicle] = useState(null)
-  const [editedVehicles, setEditedVehicles] = useState({})
-  const activeItem = navigationGroups.flatMap((group) => group.items).find((item) => item.id === activeSection)
-  const pageTitle =
-    activeSection === "dashboard"
-      ? "Tableau de bord"
-      : activeSection === "vehicleRegistration"
-        ? "Inscription d'un véhicule"
-        : activeSection === "vehicleEdit"
-          ? "Modifier un véhicule"
-            : activeItem?.label ?? "Tableau de bord"
-  const pageSubtitle =
-    activeSection === "dashboard"
-      ? "Vue globale de la mobilité urbaine de Toamasina"
-      : activeSection === "vehicleRegistration"
-        ? "Création d'un dossier de véhicule"
-        : activeSection === "vehicleEdit"
-          ? "Modifier les informations du dossier véhicule"
-            : entityModules[activeSection]?.description ?? sectionSubtitles[activeSection] ?? "Espace d’administration SMART MOBILITY 501"
 
   function navigateTo(section) {
     setActiveSection(section)
@@ -55,18 +57,20 @@ function App() {
     navigateTo("vehicleEdit")
   }
 
-  function saveVehicle(vehicle) {
-    setEditedVehicles((current) => ({
-      ...current,
-      [vehicle.id]: vehicle,
-    }))
-    navigateTo("vehicles")
+  // Affichage plein écran de la page d'accueil 3D avant d'entrer dans l'administration
+  if (activeSection === "accueil") {
+    return <Accueil onEnter={() => navigateTo("dashboard")} />
   }
+
+  const currentMeta = pageMetadata[activeSection] ?? pageMetadata.dashboard
+  const sidebarActiveSection = ["vehicleRegistration", "vehicleEdit"].includes(activeSection)
+    ? "vehicles"
+    : activeSection
 
   return (
     <div className="min-h-screen bg-[#FFFDF9] text-[#334155]">
       <Sidebar
-        activeSection={["vehicleRegistration", "vehicleEdit"].includes(activeSection) ? "vehicles" : activeSection}
+        activeSection={sidebarActiveSection}
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onCollapse={() => setCollapsed((value) => !value)}
@@ -84,12 +88,18 @@ function App() {
           onSearchChange={setSearchTerm}
           onToggleNotifications={() => setNotificationsOpen((value) => !value)}
           searchTerm={searchTerm}
-          subtitle={pageSubtitle}
-          title={pageTitle}
+          subtitle={currentMeta.subtitle}
+          title={currentMeta.title}
         />
 
         {activeSection === "dashboard" ? (
           <Dashboard onNavigate={navigateTo} searchTerm={searchTerm} />
+        ) : activeSection === "vehicles" ? (
+          <EntityManagementPage
+            onEditVehicle={editVehicle}
+            onNavigate={navigateTo}
+            searchTerm={searchTerm}
+          />
         ) : activeSection === "vehicleRegistration" ? (
           <VehicleRegistrationPage
             onCancel={() => navigateTo("vehicles")}
@@ -98,26 +108,11 @@ function App() {
         ) : activeSection === "vehicleEdit" ? (
           <VehicleEditPage
             onCancel={() => navigateTo("vehicles")}
-            onSave={saveVehicle}
+            onSave={() => navigateTo("vehicles")}
             vehicle={editingVehicle}
           />
         ) : activeSection === "controls" ? (
           <ControlsPage searchTerm={searchTerm} />
-        ) : entityModules[activeSection] ? (
-          <EntityManagementPage
-            editedVehicles={editedVehicles}
-            key={activeSection}
-            onEditVehicle={editVehicle}
-            onNavigate={navigateTo}
-            section={activeSection}
-            searchTerm={searchTerm}
-          />
-        ) : activeSection === "traffic" ? (
-          <TrafficPage />
-        ) : activeSection === "forecasts" ? (
-          <ForecastsPage />
-        ) : activeSection === "simulation" ? (
-          <SimulationPage />
         ) : (
           <SettingsPage />
         )}

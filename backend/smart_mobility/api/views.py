@@ -6,6 +6,8 @@ from django.middleware.csrf import get_token
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from .models import Chauffeur, Localite, Personne, Proprietaire, Vehicule
+import json
+
 
 @csrf_exempt
 @require_http_methods(["GET"])
@@ -359,3 +361,21 @@ def detail_vehicule_api(request, vehicule_id):
         }
     }, status=200)
 
+
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def chat_kodiaragna_api(request):
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"error": "Format JSON invalide."}, status=400)
+
+    question = (payload.get("message") or "").strip()
+    if not question:
+        return JsonResponse({"error": "Le message est vide."}, status=400)
+
+    return JsonResponse({
+        "message": "Bonjour ! Je suis Kodiaragna, l'assistant SMART MOBILITY 501."
+    }, status=200)

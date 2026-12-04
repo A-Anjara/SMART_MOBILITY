@@ -1,5 +1,6 @@
 import {
   CarFront,
+  Globe,
   LayoutDashboard,
   Menu,
   MoveRight,
@@ -8,13 +9,12 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react"
-import { navigationGroups } from "../data/dashboardData"
 
-const icons = {
-  LayoutDashboard,
-  CarFront,
-  ScanLine,
-}
+const navItems = [
+  { id: "dashboard", label: "Tableau de bord", Icon: LayoutDashboard },
+  { id: "vehicles", label: "Véhicules", Icon: CarFront },
+  { id: "controls", label: "Contrôles", Icon: ScanLine },
+]
 
 export default function Sidebar({
   activeSection,
@@ -62,54 +62,60 @@ export default function Sidebar({
         </div>
 
         <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto px-3 py-5">
-          {navigationGroups.map((group) => (
-            <div className="mb-6" key={group.label}>
-              <p
-                className={`mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-slate-400 ${
-                  collapsed ? "md:hidden" : ""
-                }`}
-              >
-                {group.label}
-              </p>
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = icons[item.icon]
-                  const active = activeSection === item.id
-                  return (
-                    <button
-                      aria-current={active ? "page" : undefined}
-                      className={`group flex w-full items-center gap-3 rounded-xl px-3 py-[11px] text-left text-[13px] font-medium transition-colors ${
-                        active
-                          ? "bg-[#FEF7C3] text-[#334155]"
-                          : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                      }`}
-                      key={item.id}
-                      onClick={() => onNavigate(item.id)}
-                      title={collapsed ? item.label : undefined}
-                    >
-                      <Icon
-                        className={`shrink-0 ${active ? "text-[#334155]" : "text-slate-400 group-hover:text-slate-600"}`}
-                        size={18}
-                        strokeWidth={active ? 2.2 : 1.8}
-                      />
-                      <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
-                      {active && <span className="ml-auto size-1.5 rounded-full bg-[#334155]" />}
-                    </button>
-                  )
-                })}
-              </div>
+          <div className="mb-6">
+            <p
+              className={`mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-slate-400 ${
+                collapsed ? "md:hidden" : ""
+              }`}
+            >
+              GESTION
+            </p>
+            <div className="space-y-1">
+              {navItems.map(({ id, label, Icon }) => {
+                const active = activeSection === id
+                return (
+                  <button
+                    aria-current={active ? "page" : undefined}
+                    className={`group flex w-full items-center gap-3 rounded-xl px-3 py-[11px] text-left text-[13px] font-medium transition-colors ${
+                      active
+                        ? "bg-[#FEF7C3] text-[#334155]"
+                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                    }`}
+                    key={id}
+                    onClick={() => onNavigate(id)}
+                    title={collapsed ? label : undefined}
+                  >
+                    <Icon
+                      className={`shrink-0 ${active ? "text-[#334155]" : "text-slate-400 group-hover:text-slate-600"}`}
+                      size={18}
+                      strokeWidth={active ? 2.2 : 1.8}
+                    />
+                    <span className={collapsed ? "md:hidden" : ""}>{label}</span>
+                    {active && <span className="ml-auto size-1.5 rounded-full bg-[#334155]" />}
+                  </button>
+                )
+              })}
             </div>
-          ))}
+          </div>
         </nav>
 
         <div className="shrink-0 border-t border-slate-100 p-3">
+          <button
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[#FFFDF9] px-3 py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#FEF7C3]"
+            onClick={() => onNavigate("accueil")}
+            title={collapsed ? "Carte 3D Toamasina" : undefined}
+          >
+            <Globe size={16} className="shrink-0" />
+            <span className={collapsed ? "md:hidden" : ""}>Carte 3D (Accueil)</span>
+          </button>
+
           <div className={`mb-3 flex items-center gap-3 rounded-xl bg-[#FFFDF9] p-3 ${collapsed ? "md:hidden" : ""}`}>
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
               <ShieldCheck size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-700">Espace sécurisé</p>
-              <p className="mt-0.5 text-[10px] text-slate-400">Accès administrateur</p>
+              <p className="text-xs font-semibold text-slate-700">Espace CUT</p>
+              <p className="mt-0.5 text-[10px] text-slate-400">Commune de Toamasina</p>
             </div>
           </div>
           <button
