@@ -133,11 +133,9 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
   const isTukTuk = category === "TUK_TUK"
   const isDefinitive = licenceType === "DEFINITIVE"
   const arrondissements = [...new Set(localites.map((localite) => localite.arrondissement))]
-  const fokontanyOptions = [...new Set(
-    localites
-      .filter((localite) => localite.arrondissement === arrondissement)
-      .map((localite) => localite.fokontany),
-  )]
+  const fokontanyOptions = localites.filter(
+    (localite) => localite.arrondissement === arrondissement,
+  )
 
   return (
     <main className="mx-auto max-w-[1120px] px-4 py-6 sm:px-7 sm:py-8 lg:px-10">
@@ -373,12 +371,16 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
                   className={fieldClassName}
                   disabled={!arrondissement}
                   id="fokontany"
-                  name="fokontany"
+                  name="localite_id"
                   onChange={(event) => setFokontany(event.target.value)}
                   value={fokontany}
                 >
                   <option value="">Choisir un fokontany</option>
-                  {fokontanyOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                  {fokontanyOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.fokontSany}
+                    </option>
+                  ))}
                 </select>
               </FormField>
               <FormField label="Adresse exacte" name="adresse_exacte">

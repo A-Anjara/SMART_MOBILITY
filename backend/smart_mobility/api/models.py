@@ -6,6 +6,7 @@ from django.db import models
 class Localite(models.Model):
     arrondissement = models.CharField(max_length=100)
     fokontany = models.CharField(max_length=100)
+    code = models.CharField(max_length=20, blank=True, default="")
     actif = models.BooleanField(default=True)
 
     class Meta:

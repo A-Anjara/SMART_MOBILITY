@@ -80,7 +80,10 @@ class VehiculeInscriptionForm(forms.Form):
     proprietaire_cin = forms.CharField(max_length=20)
     proprietaire_telephone = forms.CharField(max_length=20)
     arrondissement = forms.CharField(max_length=100, required=False)
-    fokontany = forms.CharField(max_length=100, required=False)
+    localite_id = forms.ModelChoiceField(
+        queryset=Localite.objects.filter(actif=True),
+        required=False,
+    )
     adresse_exacte = forms.CharField(max_length=255, required=False)
 
     conducteur_identique = forms.BooleanField(required=False)
@@ -145,8 +148,12 @@ class VehiculeInscriptionForm(forms.Form):
                 if not cleaned_data.get(field):
                     self.add_error(field, "Obligatoire pour une licence définitive.")
 
-        if bool(cleaned_data.get("arrondissement")) != bool(cleaned_data.get("fokontany")):
-            self.add_error("fokontany", "Renseignez l'arrondissement et le fokontany.")
+        arrondissement = cleaned_data.get("arrondissement")
+        localite = cleaned_data.get("localite_id")
+        if bool(arrondissement) != bool(localite):
+            self.add_error("localite_id", "Renseignez l'arrondissement et le fokontany.")
+        elif localite and localite.arrondissement != arrondissement:
+            self.add_error("localite_id", "Le fokontany ne correspond pas à l'arrondissement choisi.")
 
         return cleaned_data
 
@@ -162,8 +169,8 @@ def localites_api(request):
     localites = list(
         Localite.objects
         .filter(actif=True)
-        .order_by("arrondissement", "fokontany")
-        .values("arrondissement", "fokontany")
+        .order_by("arrondissement", "fokontany", "code", "id")
+        .values("id", "code", "arrondissement", "fokontany")
     )
     return JsonResponse({"localites": localites}, status=200)
 
@@ -218,12 +225,7 @@ def inscrire_vehicule_api(request):
                     telephone=data["conducteur_telephone"],
                 )
 
-            location = None
-            if data.get("arrondissement") and data.get("fokontany"):
-                location, _ = Localite.objects.get_or_create(
-                    arrondissement=data["arrondissement"],
-                    fokontany=data["fokontany"],
-                )
+            location = data.get("localite_id")
             owner = Proprietaire.objects.create(
                 personne=owner_person,
                 localite=location,
