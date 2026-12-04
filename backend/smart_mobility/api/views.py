@@ -7,6 +7,10 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from .models import Chauffeur, Localite, Personne, Proprietaire, Vehicule
 import json
+import os
+import requests
+from .mcp_tools import MCP_FUNCTIONS, OPENROUTER_TOOLS
+
 
 
 @csrf_exempt
@@ -376,6 +380,96 @@ def chat_kodiaragna_api(request):
     if not question:
         return JsonResponse({"error": "Le message est vide."}, status=400)
 
-    return JsonResponse({
-        "message": "Bonjour ! Je suis Kodiaragna, l'assistant SMART MOBILITY 501."
-    }, status=200)
+    api_key = os.environ.get("OPENROUTER_API_KEY", "")
+    model = os.environ.get("OPENROUTER_MODEL", "google/gemini-2.0-flash-001")
+
+    if not api_key:
+        return JsonResponse(
+            {"message": "Clé OPENROUTER_API_KEY manquante côté serveur."},
+            status=500,
+        )
+
+    system_prompt = (
+        "Tu es Kodiaragna, l'assistant officiel du projet SMART MOBILITY 501 de la Commune Urbaine de Toamasina (CUT), Madagascar. "
+        "Tu aides les agents municipaux et usagers concernant l'enregistrement, le suivi administratif et le contrôle des Tuk-Tuks (Bajaj) "
+        "et Cyclo-pousses dans les 5 arrondissements de Toamasina I (Ankirihiry, Morarano, Tanambao V, Ambodimanga, Anjoma). "
+        "Utilise toujours les outils disponibles pour vérifier les chiffres réels en base de données avant de répondre. "
+        "Réponds en français de manière claire, concise et courtoise."
+    )
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": question},
+    ]
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost:5173",
+        "X-Title": "SMART MOBILITY 501 - Kodiaragna",
+    }
+
+    model = os.environ.get("OPENROUTER_MODEL", "openrouter/free")
+
+    try:
+        use_tools = True
+        for _ in range(3):
+            body = {
+                "model": model,
+                "messages": messages,
+            }
+            if use_tools:
+                body["tools"] = OPENROUTER_TOOLS
+                body["tool_choice"] = "auto"
+
+            resp = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers=headers,
+                json=body,
+                timeout=30,
+            )
+            data = resp.json()
+
+            # Si le modèle gratuit ne supporte pas le tool-calling, on bascule en injection de contexte direct
+            if resp.status_code in (400, 404) and use_tools:
+                use_tools = False
+                stats_globales = MCP_FUNCTIONS["get_statistiques_parc"]()
+                messages[0]["content"] += (
+                    f"\n\nDonnées actuelles en base PostgreSQL : {json.dumps(stats_globales, ensure_ascii=False)}."
+                )
+                continue
+
+            if resp.status_code != 200:
+                err_msg = data.get("error", {}).get("message", "Erreur OpenRouter")
+                return JsonResponse({"message": f"Erreur IA : {err_msg}"}, status=502)
+
+            choice = data["choices"][0]["message"]
+            tool_calls = choice.get("tool_calls")
+
+            if not tool_calls:
+                return JsonResponse({"message": choice.get("content", "")}, status=200)
+
+            messages.append(choice)
+            for tc in tool_calls:
+                fn_name = tc["function"]["name"]
+                fn_args = json.loads(tc["function"].get("arguments") or "{}")
+                fn = MCP_FUNCTIONS.get(fn_name)
+                result = fn(**fn_args) if fn else {"error": f"Outil {fn_name} inconnu"}
+
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tc["id"],
+                    "content": json.dumps(result, ensure_ascii=False),
+                })
+
+        return JsonResponse(
+            {"message": "Désolé, je n'ai pas pu finaliser la recherche."},
+            status=200,
+        )
+
+    except requests.RequestException:
+        return JsonResponse(
+            {"message": "Impossible de contacter OpenRouter pour le moment."},
+            status=502,
+        )
+
