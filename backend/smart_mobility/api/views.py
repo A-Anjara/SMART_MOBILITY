@@ -5,7 +5,16 @@ from .models import Vehicule
 
 @require_http_methods(["GET"])
 def vehicules_resume_api(request):
-    vehicules = Vehicule.objects.all().order_by('-date_enregistrement')
+    vehicules = list(
+        Vehicule.objects
+        .select_related("chauffeur_principal")
+        .order_by("-date_enregistrement")
+    )
+
+    nombre_expires = sum(
+        vehicule.statut_global == "EXPIRE"
+        for vehicule in vehicules
+    )
 
     liste_vehicules = [
         {
@@ -16,6 +25,7 @@ def vehicules_resume_api(request):
     ]
 
     return JsonResponse({
-        "total_vehicules": vehicules.count(),
+        "total_vehicules": len(vehicules),
+        "total_vehicules_expires": nombre_expires,
         "vehicules": liste_vehicules,
     }, status=200)

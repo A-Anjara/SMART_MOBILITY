@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import {
   CarFront,
   ScanLine,
-  ShieldAlert,
   TriangleAlert,
 } from "lucide-react"
 import AlertPanel from "../components/AlertPanel"
@@ -10,26 +9,26 @@ import RecentVehicles from "../components/RecentVehicles"
 import RegistrationChart from "../components/RegistrationChart"
 import StatCard from "../components/StatCard"
 import VehicleDistribution from "../components/VehicleDistribution"
-import { stats } from "../data/dashboardData"
 import { API_URL } from "../config/api"
 import { calculerEvolutionMensuelle } from "../utils/dashboard"
 
-const statIcons = { CarFront, ShieldAlert, ScanLine, TriangleAlert }
-
 export default function Dashboard({ onNavigate, searchTerm }) {
-
-  const [apiData , setApiData] = useState({"total_vehicules":0 , "vehicules":[]});
+  const [apiData, setApiData] = useState({
+    total_vehicules: 0,
+    total_vehicules_expires: 0,
+    vehicules: [],
+  })
 
   useEffect(() => {
-
     fetch(`${API_URL}/api/vehicules/`)
-      .then((res) => res.json())
-      .then((data) => {
-        setApiData(data)
-        setIsConnected(true)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP ${response.status} lors du chargement des véhicules`)
+        }
+        return response.json()
       })
-      .catch(() => setIsConnected(false))
-
+      .then(setApiData)
+      .catch((error) => console.error("Erreur API véhicules :", error))
   }, [])
 
   const listeBajaj = apiData.vehicules.filter((v) => v.type === "TUK_TUK")
@@ -95,7 +94,7 @@ export default function Dashboard({ onNavigate, searchTerm }) {
           Icon={TriangleAlert}
           stat={{
             title: "Véhicules expirés",
-            value: 0,
+            value: apiData.total_vehicules_expires ?? 0,
             change: "0 %",
             comparison: "vs. mois dernier",
             trend: "positive",
