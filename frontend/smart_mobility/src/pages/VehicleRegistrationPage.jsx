@@ -93,21 +93,11 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
     const formData = new FormData(event.currentTarget)
 
     try {
-      const csrfResponse = await fetch(`${API_URL}/api/csrf/`, {
-        credentials: "same-origin",
-      })
-      if (!csrfResponse.ok) {
-        throw new Error(`Impossible d'initialiser la protection du formulaire (HTTP ${csrfResponse.status}).`)
-      }
-      if (!csrfResponse.headers.get("content-type")?.includes("application/json")) {
-        throw new Error("L'API CSRF a renvoyé une réponse inattendue. Vérifiez le proxy vers Django.")
-      }
-      const { csrfToken } = await csrfResponse.json()
       const response = await fetch(`${API_URL}/api/vehicules/inscription/`, {
         method: "POST",
         body: formData,
         credentials: "same-origin",
-        headers: { "X-CSRFToken": csrfToken },
+        
       })
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error(`L'API a renvoyé une réponse inattendue (HTTP ${response.status}). Vérifiez la configuration CSRF de Django.`)

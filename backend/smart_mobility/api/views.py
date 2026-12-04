@@ -4,19 +4,14 @@ from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt
 from .models import Chauffeur, Localite, Personne, Proprietaire, Vehicule
 
-
+@csrf_exempt
 @require_http_methods(["GET"])
 def vehicules_resume_api(request):
     vehicules = list(
         Vehicule.objects
-        .select_related(
-            "proprietaire__personne",
-            "proprietaire__localite",
-            "chauffeur_principal__personne",
-        )
         .order_by("-date_enregistrement")
     )
 
@@ -57,7 +52,6 @@ def vehicules_resume_api(request):
         "total_vehicules_expires": nombre_expires,
         "vehicules": liste_vehicules,
     }, status=200)
-
 
 class VehiculeInscriptionForm(forms.Form):
     categorie = forms.ChoiceField(choices=Vehicule.CATEGORIE_CHOICES)
@@ -158,23 +152,19 @@ class VehiculeInscriptionForm(forms.Form):
         return cleaned_data
 
 
-@ensure_csrf_cookie
-@require_http_methods(["GET"])
-def csrf_token_api(request):
-    return JsonResponse({"csrfToken": get_token(request)})
-
-
+@csrf_exempt
 @require_http_methods(["GET"])
 def localites_api(request):
     localites = list(
         Localite.objects
-        .filter(actif=True)
+        .filter()
         .order_by("arrondissement", "fokontany", "code", "id")
         .values("id", "code", "arrondissement", "fokontany")
+
     )
     return JsonResponse({"localites": localites}, status=200)
 
-
+@csrf_exempt
 @require_http_methods(["POST"])
 def inscrire_vehicule_api(request):
     form = VehiculeInscriptionForm(request.POST, request.FILES)

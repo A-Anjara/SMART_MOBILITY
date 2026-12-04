@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from django.db import models
+from django.db import models, transaction
 
 
 class Localite(models.Model):
@@ -110,14 +110,31 @@ class Vehicule(models.Model):
     date_enregistrement = models.DateTimeField(auto_now_add=True)
     date_derniere_maj = models.DateTimeField(auto_now=True)
 
-    def save(self, *args, **kwargs):
-        if not self.qr_token_vehicule:
-            self.qr_token_vehicule = f"QR-VEH-{uuid.uuid4().hex[:10].upper()}"
-        if not self.numero_municipal:
-            prefix = "TMT-BJJ" if self.categorie == 'TUK_TUK' else "TMT-CP"
-            dernier_id = Vehicule.objects.filter(categorie=self.categorie).count() + 1
-            self.numero_municipal = f"{prefix}-{dernier_id:04d}"
-        super().save(*args, **kwargs)
+    # Attribut stocké en base : date estimée d'expiration (ou date réelle constatée si expiré)
+    date_expiration_estimee = models.DateField(null=True, blank=True)
+
+    @property
+    def date_limite_plus_proche(self):
+        """
+        Retourne la date d'expiration la plus proche parmi tous les documents du véhicule.
+        """
+        dates = []
+        if self.categorie == 'TUK_TUK':
+            if self.date_expiration_licence:
+                dates.append(self.date_expiration_licence)
+            if self.date_expiration_assurance:
+                dates.append(self.date_expiration_assurance)
+            if self.date_expiration_visite_technique:
+                dates.append(self.date_expiration_visite_technique)
+            if self.annee_patente:
+                dates.append(date(self.annee_patente, 12, 31))
+        elif self.categorie == 'CYCLO_POUSSE':
+            if self.annee_vignette_communale:
+                dates.append(date(self.annee_vignette_communale, 12, 31))
+            if self.date_expiration_visite_communale:
+                dates.append(self.date_expiration_visite_communale)
+
+        return min(dates) if dates else None
 
     @property
     def controle_conformite(self):
@@ -187,6 +204,58 @@ class Vehicule(models.Model):
     def statut_global(self):
         return 'EXPIRE' if self.controle_conformite["estBloque"] else 'EN_REGLE'
 
+    def save(self, *args, **kwargs):
+        if not self.qr_token_vehicule:
+            self.qr_token_vehicule = f"QR-VEH-{uuid.uuid4().hex[:10].upper()}"
+        if not self.numero_municipal:
+            prefix = "TMT-BJJ" if self.categorie == 'TUK_TUK' else "TMT-CP"
+            dernier_id = Vehicule.objects.filter(categorie=self.categorie).count() + 1
+            self.numero_municipal = f"{prefix}-{dernier_id:04d}"
+
+        statut_actuel = self.statut_global
+        prochaine_date = self.date_limite_plus_proche
+
+        with transaction.atomic():
+            if statut_actuel == 'EXPIRE':
+                self.date_expiration_estimee = prochaine_date or date.today()
+                super().save(*args, **kwargs)
+
+                dernier_log = self.historiques_conformite.first()
+                if not dernier_log or dernier_log.statut != 'EXPIRE':
+                    HistoriqueConformite.objects.create(
+                        vehicule=self,
+                        statut='EXPIRE',
+                        date_reference=self.date_expiration_estimee,
+                        erreurs=self.controle_conformite["erreur"]
+                    )
+            else:
+                self.date_expiration_estimee = prochaine_date
+                super().save(*args, **kwargs)
+
+                dernier_log = self.historiques_conformite.first()
+                if dernier_log and dernier_log.statut == 'EXPIRE':
+                    HistoriqueConformite.objects.create(
+                        vehicule=self,
+                        statut='EN_REGLE',
+                        date_reference=self.date_expiration_estimee,
+                        erreurs=[]
+                    )
 
     def __str__(self):
         return f"{self.numero_municipal} ({self.statut_global})"
+
+
+class HistoriqueConformite(models.Model):
+    vehicule = models.ForeignKey(
+        Vehicule, on_delete=models.CASCADE, related_name='historiques_conformite'
+    )
+    statut = models.CharField(max_length=20)
+    date_reference = models.DateField(null=True, blank=True)
+    erreurs = models.JSONField(default=list, blank=True)
+    date_transaction = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date_transaction']
+
+    def __str__(self):
+        return f"{self.vehicule.numero_municipal} -> {self.statut} ({self.date_reference})"

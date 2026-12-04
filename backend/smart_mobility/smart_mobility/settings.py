@@ -82,7 +82,7 @@ DATABASES = {
         'NAME': 'nom_de_ma_base',
         'USER': 'mon_utilisateur',
         'PASSWORD': 'mon_mot_de_passe',
-        'HOST': '172.29.122.229',  # ou '127.0.0.1'
+        'HOST': 'localhost',  # ou '127.0.0.1'
         'PORT': '5432',       # Port par défaut de PostgreSQL
     }
 }
