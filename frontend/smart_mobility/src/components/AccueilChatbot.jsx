@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { API_URL } from "../config/api";
 
-export default function AccueilChatbot() {
-  const [isOpen, setIsOpen] = useState(true);
+export default function AccueilChatbot({ placement = "fixed" }) {
+  const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState([
+    {
+      id: "welcome",
+      sender: "bot",
+      text: "Bonjour ! Je suis Kodiaragna, votre assistant Smart Mobility. Comment puis-je vous aider ?",
+    },
+  ]);
   const [loading, setLoading] = useState(false);
   const endRef = useRef(null);
 
@@ -58,19 +64,34 @@ export default function AccueilChatbot() {
     }
   }
 
-  // Pilule réduite en bas au centre
+  // Lanceur visible : l'utilisateur comprend immédiatement qu'il peut discuter.
   if (!isOpen) {
     return (
-      <div className="pointer-events-none fixed inset-x-0 bottom-16 z-20 flex justify-center px-4">
+      <aside
+        aria-label="Assistant Kodiaragna"
+        className={
+          placement === "inline"
+            ? "flex items-center justify-center"
+            : "pointer-events-none fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 sm:bottom-7 sm:right-7"
+        }
+      >
+        <div className="pointer-events-auto hidden max-w-56 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs leading-relaxed text-slate-600 shadow-xl sm:block">
+          Besoin d'aide ?<br />
+          <strong className="text-slate-800">Parlez à Kodiaragna</strong>
+        </div>
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="pointer-events-auto flex items-center gap-3 rounded-full border-2 border-[#334155] bg-[#FDE047] px-3 py-2 text-sm font-extrabold text-[#334155] shadow-lg transition hover:scale-105"
+          aria-label="Ouvrir l’assistant Kodiaragna"
+          className="pointer-events-auto flex min-h-14 items-center gap-3 rounded-full border border-[#334155] bg-[#334155] px-5 text-sm font-extrabold text-white shadow-2xl shadow-slate-900/30 transition hover:-translate-y-0.5 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-teal-700"
         >
-          <span className="size-2.5 rounded-full bg-emerald-600" />
-          -&gt;
+          <span className="relative flex size-9 items-center justify-center rounded-full bg-[#FDE047] text-xs font-black text-[#334155]">
+            501
+            <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-[#334155] bg-emerald-500" />
+          </span>
+          <span>Discuter avec Kodiaragna</span>
         </button>
-      </div>
+      </aside>
     );
   }
 

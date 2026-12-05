@@ -1,154 +1,248 @@
-import { useEffect, useState } from "react"
-import {
-  CarFront,
-  ScanLine,
-  TriangleAlert,
-} from "lucide-react"
-import AlertPanel from "../components/AlertPanel"
-import RecentVehicles from "../components/RecentVehicles"
-import RegistrationChart from "../components/RegistrationChart"
-import StatCard from "../components/StatCard"
-import VehicleDistribution from "../components/VehicleDistribution"
-import { API_URL } from "../config/api"
-import { calculerEvolutionMensuelle } from "../utils/dashboard"
+import { useEffect, useState } from "react";
+import { Bike, Bus, CarFront, TriangleAlert } from "lucide-react";
+import AlertPanel from "../components/AlertPanel";
+import RecentVehicles from "../components/RecentVehicles";
+import RegistrationChart from "../components/RegistrationChart";
+import StatCard from "../components/StatCard";
+import VehicleDistribution from "../components/VehicleDistribution";
+import { API_URL } from "../config/api";
+import { calculerEvolutionMensuelle } from "../utils/dashboard";
+
+/* Palette « océan Indien », alignée sur la page d'accueil :
+   encre marine, teal (lagune), ambre (signalisation), rose pour les alertes. */
+const COULEURS = {
+  total: { color: "#0B2B33", tint: "#E6F1F1" },
+  bajaj: { color: "#B45309", tint: "#FEF3C7" },
+  pousses: { color: "#0E7490", tint: "#DDF1F5" },
+  expires: { color: "#BE123C", tint: "#FFE9ED" },
+};
+
+/* Surface « verre » appliquée à la racine de chaque bloc enfant (cartes, graphiques, tableaux),
+   identique à celle de la page d'accueil : même rayon, bordure et ombre partout. */
+const VERRE_ENFANTS =
+  "[&>*]:rounded-3xl [&>*]:border [&>*]:border-white/80 [&>*]:bg-white/70 [&>*]:backdrop-blur-md " +
+  "[&>*]:shadow-[0_1px_0_0_rgba(255,255,255,0.95)_inset,0_14px_32px_-18px_rgba(11,43,51,0.35)]";
+
+/* Même surface, pour les blocs enfants placés dans une colonne (div > composant) */
+const VERRE_PETITS_ENFANTS =
+  "[&>*>*]:rounded-3xl [&>*>*]:border [&>*>*]:border-white/80 [&>*>*]:bg-white/70 [&>*>*]:backdrop-blur-md " +
+  "[&>*>*]:shadow-[0_1px_0_0_rgba(255,255,255,0.95)_inset,0_14px_32px_-18px_rgba(11,43,51,0.35)]";
+
+const MOTION_CSS = `
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,300&display=swap");
+
+.sm-titre {
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-variation-settings: "opsz" 96;
+}
+.sm-grille {
+  background-image: radial-gradient(rgba(11,43,51,0.14) 1px, transparent 1.2px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 25%, #000 5%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 55% at 50% 25%, #000 5%, transparent 75%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sm-rise { from { opacity: 0; transform: translateY(14px); } }
+  .sm-rise { animation: sm-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+}
+`;
 
 export default function Dashboard({ onNavigate, searchTerm }) {
   const [apiData, setApiData] = useState({
     total_vehicules: 0,
     total_vehicules_expires: 0,
     vehicules: [],
-  })
-  const [isLoadingVehicles, setIsLoadingVehicles] = useState(true)
-  const [vehiclesError, setVehiclesError] = useState("")
+  });
+  const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
+  const [vehiclesError, setVehiclesError] = useState("");
 
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
     fetch(`${API_URL}/api/vehicules/`)
       .then((response) => {
-        if (!response.headers.get("content-type")?.includes("application/json")) {
-          throw new Error(`Réponse inattendue de l'API véhicules (HTTP ${response.status}).`)
+        if (
+          !response.headers.get("content-type")?.includes("application/json")
+        ) {
+          throw new Error(
+            `Réponse inattendue de l'API véhicules (HTTP ${response.status}).`,
+          );
         }
         if (!response.ok) {
-          throw new Error(`Erreur HTTP ${response.status} lors du chargement des véhicules`)
+          throw new Error(
+            `Erreur HTTP ${response.status} lors du chargement des véhicules`,
+          );
         }
-        return response.json()
+        return response.json();
       })
       .then((data) => {
-        if (!cancelled) setApiData(data)
+        if (!cancelled) setApiData(data);
       })
       .catch((error) => {
         if (!cancelled) {
-          setVehiclesError(error instanceof Error ? error.message : "Impossible de charger les véhicules.")
+          setVehiclesError(
+            error instanceof Error
+              ? error.message
+              : "Impossible de charger les véhicules.",
+          );
         }
       })
       .finally(() => {
-        if (!cancelled) setIsLoadingVehicles(false)
-      })
+        if (!cancelled) setIsLoadingVehicles(false);
+      });
 
     return () => {
-      cancelled = true
-    }
-  }, [])
+      cancelled = true;
+    };
+  }, []);
 
-  const listeBajaj = apiData.vehicules.filter((v) => v.type === "TUK_TUK")
-  const listePousses = apiData.vehicules.filter((v) => v.type === "CYCLO_POUSSE")
+  const listeBajaj = apiData.vehicules.filter((v) => v.type === "TUK_TUK");
+  const listePousses = apiData.vehicules.filter(
+    (v) => v.type === "CYCLO_POUSSE",
+  );
 
-  const evoTotal = calculerEvolutionMensuelle(apiData.vehicules)
-  const evoBajaj = calculerEvolutionMensuelle(listeBajaj)
-  const evoPousses = calculerEvolutionMensuelle(listePousses)
+  const evoTotal = calculerEvolutionMensuelle(apiData.vehicules);
+  const evoBajaj = calculerEvolutionMensuelle(listeBajaj);
+  const evoPousses = calculerEvolutionMensuelle(listePousses);
+
+  const statut = vehiclesError
+    ? {
+        texte: "Base de données indisponible",
+        pastille: "bg-rose-600 ring-4 ring-rose-600/15",
+        fond: "border-rose-200 bg-rose-50/90 text-rose-900",
+      }
+    : isLoadingVehicles
+      ? {
+          texte: "Chargement du registre…",
+          pastille:
+            "bg-amber-500 ring-4 ring-amber-500/20 motion-safe:animate-pulse",
+          fond: "border-amber-200 bg-amber-50/90 text-amber-900",
+        }
+      : {
+          texte: "Registre véhicules PostgreSQL",
+          pastille: "bg-emerald-500 ring-4 ring-emerald-500/15",
+          fond: "border-white/80 bg-white/65 text-[#0B2B33]",
+        };
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-7 sm:py-8 lg:px-10">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-            Commune urbaine de Toamasina
-          </p>
-          <p className="mt-1.5 text-xs text-slate-500">
-            Indicateurs et activité du réseau de transport urbain
-          </p>
+    <div className="relative isolate min-h-full overflow-hidden bg-transparent font-sans text-slate-800 antialiased">
+      <style>{MOTION_CSS}</style>
+
+      <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-7 sm:py-10 lg:px-12">
+        {/* En-tête : le titre porte la hiérarchie, le statut du registre reste discret mais lisible */}
+        <div className="sm-rise mb-9 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-[#0B2B33]/10 pb-7">
+          <div className="min-w-0">
+            <h2 className="sm-titre text-balance text-[clamp(2rem,5vw,3.5rem)] font-extralight leading-[1.05] tracking-[-0.035em] text-[#0B2B33]">
+              Commune urbaine de Toamasina
+            </h2>
+            <p className="mt-3 max-w-xl text-[0.9375rem] font-medium leading-relaxed text-slate-600">
+              Indicateurs et activité du réseau de transport urbain
+            </p>
+          </div>
+          <div
+            role="status"
+            className={`flex min-h-11 items-center gap-3 rounded-full border py-1.5 pl-4 pr-5 text-[0.8125rem] font-semibold leading-none shadow-[0_1px_0_0_rgba(255,255,255,0.95)_inset,0_10px_28px_-14px_rgba(11,43,51,0.35)] backdrop-blur-md transition-colors duration-300 motion-reduce:transition-none ${statut.fond}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-2.5 shrink-0 rounded-full ${statut.pastille}`}
+            />
+            {statut.texte}
+          </div>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-medium text-slate-500">
-          <span className={`size-1.5 rounded-full ${vehiclesError ? "bg-rose-500" : isLoadingVehicles ? "bg-amber-400" : "bg-[#2DD48F]"}`} />
-          {vehiclesError ? "Base de données indisponible" : isLoadingVehicles ? "Chargement du registre..." : "Registre véhicules PostgreSQL"}
-        </div>
-      </div>
 
-      {/* Implémentation directe des 4 StatCards sans passer par dashboardData.js */}
-      <section aria-label="Statistiques clés" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          Icon={CarFront}
-          stat={{
-            title: "Véhicules recensés",
-            value: apiData.total_vehicules,
-            ...evoTotal,
-            color: "#334155",
-            tint: "#F1F5F9",
-          }}
-        />
-
-        <StatCard
-          Icon={CarFront}
-          stat={{
-            title: "Bajaj / Tuk-tuks",
-            value: listeBajaj.length,
-            ...evoBajaj,
-            color: "#334155",
-            tint: "#FEF9C3",
-          }}
-        />
-
-        <StatCard
-          Icon={ScanLine}
-          stat={{
-            title: "Cyclo-pousses",
-            value: listePousses.length,
-            ...evoPousses,
-            color: "#60A5FA",
-            tint: "#EFF6FF",
-          }}
-        />
-
-        <StatCard
-          Icon={TriangleAlert}
-          stat={{
-            title: "Véhicules expirés",
-            value: apiData.total_vehicules_expires ?? 0,
-            change: "0 %",
-            comparison: "vs. mois dernier",
-            trend: "positive",
-            color: "#F87171",
-            tint: "#FEF0EF",
-          }}
-        />
-      </section>
-
-      <section aria-label="Analyses du parc" className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <RegistrationChart vehicules={apiData.vehicules} />
-        </div>
-        <VehicleDistribution vehicules={apiData.vehicules} />
-      </section>
-
-      <section aria-label="Alertes et inscriptions" className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        <div className="xl:col-span-4">
-          <AlertPanel onViewAll={() => onNavigate("controls")} />
-        </div>
-        <div className="min-w-0 xl:col-span-8">
-          <RecentVehicles
-            error={vehiclesError}
-            isLoading={isLoadingVehicles}
-            onViewAll={() => onNavigate("vehicles")}
-            searchTerm={searchTerm}
-            vehicles={apiData.vehicules}
+        {/* Implémentation directe des 4 StatCards sans passer par dashboardData.js */}
+        <section
+          aria-label="Statistiques clés"
+          className={`sm-rise grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4 ${VERRE_ENFANTS}`}
+          style={{ animationDelay: "120ms" }}
+        >
+          <StatCard
+            Icon={Bus}
+            stat={{
+              title: "Véhicules recensés",
+              value: apiData.total_vehicules,
+              ...evoTotal,
+              ...COULEURS.total,
+            }}
           />
-        </div>
-      </section>
 
-      <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 py-4 text-[10px] text-slate-400">
-        <span>SMART MOBILITY 501 · Commune urbaine de Toamasina</span>
-        <span>Version de démonstration · Données fictives</span>
-      </footer>
+          <StatCard
+            Icon={CarFront}
+            stat={{
+              title: "Bajaj / Tuk-tuks",
+              value: listeBajaj.length,
+              ...evoBajaj,
+              ...COULEURS.bajaj,
+            }}
+          />
+
+          <StatCard
+            Icon={Bike}
+            stat={{
+              title: "Cyclo-pousses",
+              value: listePousses.length,
+              ...evoPousses,
+              ...COULEURS.pousses,
+            }}
+          />
+
+          <StatCard
+            Icon={TriangleAlert}
+            stat={{
+              title: "Véhicules expirés",
+              value: apiData.total_vehicules_expires ?? 0,
+              change: "0 %",
+              comparison: "vs. mois dernier",
+              trend: "positive",
+              ...COULEURS.expires,
+            }}
+          />
+        </section>
+
+        <section
+          aria-label="Analyses du parc"
+          className={`sm-rise mt-6 grid grid-cols-1 gap-5 sm:mt-8 sm:gap-6 xl:grid-cols-3 [&>*>*]:h-full ${VERRE_PETITS_ENFANTS}`}
+          style={{ animationDelay: "240ms" }}
+        >
+          <div className="min-w-0 xl:col-span-2">
+            <RegistrationChart vehicules={apiData.vehicules} />
+          </div>
+          <div className="min-w-0">
+            <VehicleDistribution vehicules={apiData.vehicules} />
+          </div>
+        </section>
+
+        <section
+          aria-label="Alertes et inscriptions"
+          className={`sm-rise mt-6 grid grid-cols-1 items-start gap-5 sm:mt-8 sm:gap-6 xl:grid-cols-12 ${VERRE_PETITS_ENFANTS}`}
+          style={{ animationDelay: "360ms" }}
+        >
+          <div className="min-w-0 xl:col-span-4">
+            <AlertPanel onViewAll={() => onNavigate("controls")} />
+          </div>
+          <div className="min-w-0 xl:col-span-8">
+            <RecentVehicles
+              error={vehiclesError}
+              isLoading={isLoadingVehicles}
+              onViewAll={() => onNavigate("vehicles")}
+              searchTerm={searchTerm}
+              vehicles={apiData.vehicules}
+            />
+          </div>
+        </section>
+
+        <footer className="mt-14 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#0B2B33]/10 pt-6 pb-2 text-xs leading-relaxed text-slate-500">
+          <span className="flex items-center gap-2.5 font-semibold text-[#0B2B33]/80">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-amber-400"
+            />
+            Smart Mobility 501, Commune urbaine de Toamasina
+          </span>
+          <span>Version de démonstration, données fictives</span>
+        </footer>
+      </div>
     </div>
-  )
+  );
 }
