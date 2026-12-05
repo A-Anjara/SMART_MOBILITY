@@ -6,7 +6,6 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react"
-import { alerts } from "../data/dashboardData"
 
 const alertIcons = { FileClock, ClipboardCheck, ShieldAlert, MapPin }
 const toneStyles = {
@@ -15,11 +14,37 @@ const toneStyles = {
   danger: { icon: "bg-rose-50 text-rose-500", badge: "bg-rose-50 text-rose-600" },
 }
 
-export default function AlertPanel({ onViewAll }) {
-  const [visibleAlerts, setVisibleAlerts] = useState(alerts)
+export default function AlertPanel({ vehicles = [], isLoading = false, onViewAll }) {
+  const [dismissedIds, setDismissedIds] = useState([])
+
+  const generatedAlerts = vehicles
+    .filter((v) => v.estBloque || v.statusKey === "expired")
+    .map((v) => {
+      const hasMissingLocation = !v.arrondissement || v.arrondissement === "—"
+      const errorsCount = v.conformityErrors?.length || 0
+      const mainError = v.conformityErrors?.[0] || "Dossier expiré ou non conforme"
+      const extraSuffix = errorsCount > 1 ? ` (+${errorsCount - 1} autre${errorsCount > 2 ? "s" : ""})` : ""
+
+      return {
+        id: v.id,
+        icon: hasMissingLocation ? "MapPin" : "ShieldAlert",
+        tone: "danger",
+        category: v.type === "TUK_TUK" ? "BAJAJ" : "CYCLO",
+        title: `${v.municipalNumber} · ${v.owner}`,
+        description: `${mainError}${extraSuffix}`,
+        time:
+          v.arrondissement && v.arrondissement !== "—"
+            ? `${v.arrondissement}${v.fokontany && v.fokontany !== "—" ? ` — ${v.fokontany}` : ""}`
+            : `Inscrit le ${v.registrationDate}`,
+      }
+    })
+
+  const visibleAlerts = generatedAlerts
+    .filter((alert) => !dismissedIds.includes(alert.id))
+    .slice(0, 5)
 
   function dismissAlert(id) {
-    setVisibleAlerts((current) => current.filter((alert) => alert.id !== id))
+    setDismissedIds((current) => [...current, id])
   }
 
   return (
@@ -29,15 +54,19 @@ export default function AlertPanel({ onViewAll }) {
           <p className="text-sm font-bold text-[#334155]">Alertes administratives</p>
           <p className="mt-1 text-[11px] text-slate-400">Éléments nécessitant votre attention</p>
         </div>
-        {visibleAlerts.length > 0 && (
+        {!isLoading && generatedAlerts.length - dismissedIds.length > 0 && (
           <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-500">
-            {visibleAlerts.length} nouvelles
+            {generatedAlerts.length - dismissedIds.length} actives
           </span>
         )}
       </div>
 
       <div className="mt-4 divide-y divide-slate-100">
-        {visibleAlerts.length ? (
+        {isLoading ? (
+          <div className="py-8 text-center">
+            <p className="text-xs text-slate-400">Analyse des dossiers en cours…</p>
+          </div>
+        ) : visibleAlerts.length ? (
           visibleAlerts.map((alert) => {
             const Icon = alertIcons[alert.icon]
             const styles = toneStyles[alert.tone]
@@ -60,6 +89,7 @@ export default function AlertPanel({ onViewAll }) {
                   aria-label={`Masquer l'alerte : ${alert.title}`}
                   className="self-start rounded-md p-1 text-slate-300 opacity-100 transition hover:bg-slate-100 hover:text-slate-600 sm:opacity-0 sm:group-hover:opacity-100"
                   onClick={() => dismissAlert(alert.id)}
+                  type="button"
                 >
                   <X size={14} />
                 </button>
@@ -77,6 +107,7 @@ export default function AlertPanel({ onViewAll }) {
       <button
         className="mt-3 w-full rounded-lg border border-slate-200 py-2.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
         onClick={onViewAll}
+        type="button"
       >
         Voir toutes les alertes
       </button>

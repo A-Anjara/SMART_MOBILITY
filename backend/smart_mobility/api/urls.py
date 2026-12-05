@@ -7,4 +7,6 @@ urlpatterns = [
     path('localites/', views.localites_api, name='localites_api'),
     path("vehicules/<int:vehicule_id>/", views.detail_vehicule_api, name="detail_vehicule_api"),
     path("chat/", views.chat_kodiaragna_api, name="chat_kodiaragna_api"),
+    path("vehicules/<int:vehicule_id>/ticket/", views.ticket_vehicule_api, name="ticket_vehicule_api"),
+
 ]

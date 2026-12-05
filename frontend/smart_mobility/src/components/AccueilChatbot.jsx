@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { API_URL } from "../config/api";
 
 export default function AccueilChatbot({ placement = "fixed" }) {
@@ -123,16 +125,54 @@ export default function AccueilChatbot({ placement = "fixed" }) {
 
         {/* Zone d'affichage des messages */}
         <div className="flex h-64 flex-col gap-2.5 overflow-y-auto p-3.5 text-sm">
-          {messages.map((m) => (
+                    {messages.map((m) => (
             <div
               key={m.id}
-              className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2 leading-relaxed ${
+              className={`max-w-[85%] rounded-2xl px-3.5 py-2 leading-relaxed ${
                 m.sender === "user"
-                  ? "self-end bg-[#FDE047] font-semibold text-[#334155]"
+                  ? "self-end whitespace-pre-line bg-[#FDE047] font-semibold text-[#334155]"
                   : "self-start border border-slate-200 bg-white text-[#334155] shadow-sm"
               }`}
             >
-              {m.text}
+              {m.sender === "user" ? (
+                m.text
+              ) : (
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    p: ({ children }) => <p className="mb-1.5 last:mb-0">{children}</p>,
+                    ul: ({ children }) => <ul className="mb-1.5 list-disc pl-4 space-y-0.5 last:mb-0">{children}</ul>,
+                    ol: ({ children }) => <ol className="mb-1.5 list-decimal pl-4 space-y-0.5 last:mb-0">{children}</ol>,
+                    li: ({ children }) => <li>{children}</li>,
+                    strong: ({ children }) => <strong className="font-extrabold text-[#0F172A]">{children}</strong>,
+                    h1: ({ children }) => <h3 className="mb-1 text-sm font-extrabold">{children}</h3>,
+                    h2: ({ children }) => <h3 className="mb-1 text-sm font-extrabold">{children}</h3>,
+                    h3: ({ children }) => <h3 className="mb-1 text-sm font-extrabold">{children}</h3>,
+                    code: ({ children }) => (
+                      <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800">
+                        {children}
+                      </code>
+                    ),
+                    table: ({ children }) => (
+                      <div className="my-1.5 overflow-x-auto">
+                        <table className="min-w-full border-collapse border border-slate-300 text-xs">
+                          {children}
+                        </table>
+                      </div>
+                    ),
+                    th: ({ children }) => (
+                      <th className="border border-slate-300 bg-slate-100 px-2 py-1 text-left font-bold">
+                        {children}
+                      </th>
+                    ),
+                    td: ({ children }) => (
+                      <td className="border border-slate-300 px-2 py-1">{children}</td>
+                    ),
+                  }}
+                >
+                  {m.text}
+                </ReactMarkdown>
+              )}
             </div>
           ))}
           {loading && (

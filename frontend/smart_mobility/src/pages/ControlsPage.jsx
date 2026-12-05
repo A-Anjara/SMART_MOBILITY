@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CarFront, CheckCircle2, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  CarFront,
+  CheckCircle2,
+  FileWarning,
+  Search,
+  Wrench,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -14,7 +21,7 @@ import ModuleMetricCard from "../components/ModuleMetricCard";
 import { API_URL } from "../config/api";
 
 const MOTION_CSS = `
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,300&display=swap");
+@import url("https://googleapis.com");
 .sm-titre { font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; font-variation-settings: "opsz" 96; }
 .sm-grille {
   background-image: radial-gradient(rgba(11,43,51,0.14) 1px, transparent 1.2px);
@@ -44,7 +51,7 @@ function AlertChartTooltip({ active, payload, label }) {
   );
 }
 
-export default function ControlsPage({ searchTerm = "" }) {
+export default function ControlsPage({ searchTerm = "", onEditVehicle }) {
   const [vehicles, setVehicles] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -95,10 +102,10 @@ export default function ControlsPage({ searchTerm = "" }) {
   }, []);
 
   const expiredVehicles = vehicles.filter(
-    (vehicle) => vehicle.statusKey === "expired",
+    (vehicle) => vehicle.estBloque || vehicle.statusKey === "expired",
   );
   const compliantCount = vehicles.filter(
-    (vehicle) => vehicle.statusKey === "in-rule",
+    (vehicle) => !vehicle.estBloque && vehicle.statusKey === "in-rule",
   ).length;
   const complianceRate = vehicles.length
     ? Math.round((compliantCount / vehicles.length) * 100)
@@ -119,6 +126,7 @@ export default function ControlsPage({ searchTerm = "" }) {
         vehicle.ownerCin,
         vehicle.sector,
         vehicle.status,
+        ...(vehicle.conformityErrors || []),
       ]
         .join(" ")
         .toLocaleLowerCase("fr")
@@ -257,7 +265,7 @@ export default function ControlsPage({ searchTerm = "" }) {
                     : `${filteredAlerts.length} alerte${filteredAlerts.length !== 1 ? "s" : ""}`}
                 </p>
               </div>
-              <label className="relative min-w-[190px] flex-1 sm:flex-none">
+                            <label className="relative min-w-[190px] flex-1 sm:flex-none">
                 <span className="sr-only">Rechercher une alerte</span>
                 <Search
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -266,7 +274,7 @@ export default function ControlsPage({ searchTerm = "" }) {
                 <input
                   className="h-9 w-full rounded-full border border-slate-200/90 bg-white/80 pl-9 pr-3 text-[11px] text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   onChange={(event) => setLocalSearch(event.target.value)}
-                  placeholder="Rechercher..."
+                  placeholder="Plaque, numéro, motif..."
                   value={localSearch}
                 />
               </label>
@@ -282,31 +290,66 @@ export default function ControlsPage({ searchTerm = "" }) {
                   {errorMessage}
                 </p>
               ) : filteredAlerts.length ? (
-                filteredAlerts.map((vehicle) => (
-                  <article
-                    className="flex flex-wrap items-center gap-3 py-3.5"
-                    key={vehicle.id}
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#FFE9ED] text-[#BE123C]">
-                      <AlertTriangle size={17} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-[#0B2B33]">
-                        {vehicle.municipalNumber}
-                        {vehicle.plate && vehicle.plate !== "—"
-                          ? ` · ${vehicle.plate}`
-                          : ""}
-                      </p>
-                      <p className="mt-1 text-[10px] text-slate-500">
-                        {vehicle.type_label} · {vehicle.owner} ·{" "}
-                        {vehicle.sector}
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[9px] font-semibold text-rose-600">
-                      Expiré / non conforme
-                    </span>
-                  </article>
-                ))
+                filteredAlerts.map((vehicle) => {
+                  const errors = vehicle.conformityErrors || [];
+                  return (
+                    <article
+                      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+                      key={vehicle.id}
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#FFE9ED] text-[#BE123C]">
+                          <AlertTriangle size={17} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-xs font-semibold text-[#0B2B33]">
+                              {vehicle.municipalNumber}
+                              {vehicle.plate && vehicle.plate !== "—"
+                                ? ` · ${vehicle.plate}`
+                                : ""}
+                            </p>
+                            {vehicle.date_expiration_estimee && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                Échéance : {vehicle.date_expiration_estimee}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            {vehicle.type_label} · {vehicle.owner} ·{" "}
+                            {vehicle.sector}
+                          </p>
+
+                          {errors.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {errors.map((err, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-semibold text-rose-700"
+                                >
+                                  <FileWarning size={12} className="shrink-0" />
+                                  {err}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {onEditVehicle && (
+                        <button
+                          type="button"
+                          onClick={() => onEditVehicle(vehicle)}
+                          className="inline-flex shrink-0 items-center gap-1.5 self-end rounded-xl bg-[#FDE047] px-3 py-1.5 text-[11px] font-extrabold text-[#334155] transition hover:brightness-95 sm:self-center"
+                        >
+                          <Wrench size={13} />
+                          Régulariser
+                        </button>
+                      )}
+                    </article>
+                  );
+                })
               ) : (
                 <div className="py-10 text-center">
                   <CheckCircle2
@@ -327,3 +370,4 @@ export default function ControlsPage({ searchTerm = "" }) {
     </div>
   );
 }
+

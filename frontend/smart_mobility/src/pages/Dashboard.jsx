@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Bike, Bus, CarFront, TriangleAlert } from "lucide-react";
+import { Bike, Bus, CarFront, Sparkles, TriangleAlert } from "lucide-react";
+import { evaluerSaturationParc } from "../utils/saturation";
 import AlertPanel from "../components/AlertPanel";
 import RecentVehicles from "../components/RecentVehicles";
 import RegistrationChart from "../components/RegistrationChart";
@@ -101,9 +102,12 @@ export default function Dashboard({ onNavigate, searchTerm }) {
     (v) => v.type === "CYCLO_POUSSE",
   );
 
+  
   const evoTotal = calculerEvolutionMensuelle(apiData.vehicules);
   const evoBajaj = calculerEvolutionMensuelle(listeBajaj);
   const evoPousses = calculerEvolutionMensuelle(listePousses);
+  const analyseSaturation = evaluerSaturationParc(apiData.total_vehicules);
+
 
   const statut = vehiclesError
     ? {
@@ -151,6 +155,71 @@ export default function Dashboard({ onNavigate, searchTerm }) {
           </div>
         </div>
 
+
+
+                {/* Suggestion statistique IA (Ratio Véhicules / Population & Score Z) */}
+        {!isLoadingVehicles && (
+          <div
+            role="region"
+            aria-label="Analyse de saturation du parc"
+            className={`sm-rise mb-6 flex flex-col justify-between gap-4 rounded-3xl border p-5 backdrop-blur-md sm:flex-row sm:items-center ${
+              analyseSaturation.estSature
+                ? "border-[#F87171] bg-[#F87171]/15 text-[#7F1D1D]"
+                : analyseSaturation.estVigilance
+                  ? "border-amber-300 bg-amber-50/85 text-amber-950"
+                  : "border-white/80 bg-white/70 text-[#0B2B33]"
+            }`}
+          >
+            <div className="flex items-start gap-3.5">
+              <span
+                className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-2xl ${
+                  analyseSaturation.estSature
+                    ? "bg-[#F87171] text-white"
+                    : "bg-[#FDE047] text-[#334155]"
+                }`}
+              >
+                <Sparkles size={19} />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-extrabold">
+                    {analyseSaturation.titre}
+                  </h3>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed opacity-90">
+                  {analyseSaturation.suggestion}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-4 border-t border-current/10 pt-3 text-xs sm:border-t-0 sm:pt-0">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider opacity-70">
+                  Pop. {analyseSaturation.annee}
+                </p>
+                <p className="font-extrabold tabular-nums">
+                  {analyseSaturation.populationActuelle.toLocaleString("fr-FR")} hab.
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-wider opacity-70">
+                  Seuil
+                </p>
+                <p className="font-extrabold tabular-nums">
+                  {analyseSaturation.seuilVehiculesZ2.toLocaleString("fr-FR")} véh.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+
+
+
+
+
+
+
         {/* Implémentation directe des 4 StatCards sans passer par dashboardData.js */}
         <section
           aria-label="Statistiques clés"
@@ -192,9 +261,9 @@ export default function Dashboard({ onNavigate, searchTerm }) {
             stat={{
               title: "Véhicules expirés",
               value: apiData.total_vehicules_expires ?? 0,
-              change: "0 %",
-              comparison: "vs. mois dernier",
-              trend: "positive",
+              change: "",
+              comparison: "",
+              trend: "",
               ...COULEURS.expires,
             }}
           />
@@ -219,8 +288,14 @@ export default function Dashboard({ onNavigate, searchTerm }) {
           style={{ animationDelay: "360ms" }}
         >
           <div className="min-w-0 xl:col-span-4">
-            <AlertPanel onViewAll={() => onNavigate("controls")} />
-          </div>
+          <AlertPanel
+            isLoading={isLoadingVehicles}
+            onViewAll={() => onNavigate("controls")}
+            vehicles={apiData.vehicules}
+          />
+        </div>
+
+
           <div className="min-w-0 xl:col-span-8">
             <RecentVehicles
               error={vehiclesError}

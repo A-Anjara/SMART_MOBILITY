@@ -10,6 +10,8 @@ import json
 import os
 import requests
 from .mcp_tools import MCP_FUNCTIONS, OPENROUTER_TOOLS
+from .ticket_service import generer_ticket_image_base64
+from datetime import datetime
 
 
 
@@ -38,7 +40,10 @@ def vehicules_resume_api(request):
             if loc
             else vehicule.proprietaire.adresse_exacte
         )
-        est_expire = vehicule.statut_global == "EXPIRE"
+
+        controle = vehicule.controle_conformite
+        est_expire = controle["estBloque"]
+
 
         liste_vehicules.append({
             "id": vehicule.pk,
@@ -61,6 +66,9 @@ def vehicules_resume_api(request):
             "sector": localite_texte or "—",
             "status": "Expiré" if est_expire else "En règle",
             "statusKey": "expired" if est_expire else "in-rule",
+            "estBloque": est_expire,
+            "conformityErrors": controle["erreur"],
+    
             "registrationDate": vehicule.date_enregistrement.strftime("%d/%m/%Y"),
             "date_inscription": vehicule.date_enregistrement.strftime("%Y-%m-%d %H:%M:%S"),
             "date_expiration_estimee": (
@@ -282,6 +290,8 @@ def inscrire_vehicule_api(request):
 
     status_expired = vehicle.statut_global == "EXPIRE"
     localite = str(owner.localite) if owner.localite_id else owner.adresse_exacte
+
+    ticket_data = generer_ticket_image_base64(vehicle)
     return JsonResponse(
         {
             "vehicle": {
@@ -299,6 +309,7 @@ def inscrire_vehicule_api(request):
                 "registrationDate": vehicle.date_enregistrement.strftime("%d/%m/%Y"),
             },
             "conformityErrors": vehicle.controle_conformite["erreur"],
+            "ticket": ticket_data,  # <-- Contient ticketImageBase64, qrCodeBase64, qrPayload et publicKey !
         },
         status=201,
     )
@@ -306,8 +317,7 @@ def inscrire_vehicule_api(request):
 
 
 @require_http_methods(["GET"])
-def detail_vehicule_api(request, vehicule_id):
-    
+def ticket_vehicule_api(request, vehicule_id):
     try:
         v = Vehicule.objects.select_related(
             "proprietaire__personne",
@@ -317,12 +327,135 @@ def detail_vehicule_api(request, vehicule_id):
     except Vehicule.DoesNotExist:
         return JsonResponse({"error": "Véhicule introuvable."}, status=404)
 
+    ticket_data = generer_ticket_image_base64(v)
+    return JsonResponse(ticket_data, status=200)
+
+
+def _parse_iso_date(val):
+    if not val:
+        return None
+    try:
+        return datetime.strptime(str(val).strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+
+
+@csrf_exempt
+@require_http_methods(["GET", "PATCH", "PUT"])
+def detail_vehicule_api(request, vehicule_id):
+    try:
+        v = Vehicule.objects.select_related(
+            "proprietaire__personne",
+            "proprietaire__localite",
+            "chauffeur_principal__personne",
+        ).get(pk=vehicule_id)
+    except Vehicule.DoesNotExist:
+        return JsonResponse({"error": "Véhicule introuvable."}, status=404)
+
+    # --- MISE À JOUR / RENOUVELLEMENT ---
+    if request.method in ("PATCH", "PUT"):
+        try:
+            payload = json.loads(request.body.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"error": "Format JSON invalide."}, status=400)
+
+        try:
+            with transaction.atomic():
+                # 1. Identité & Localisation Propriétaire
+                owner_person = v.proprietaire.personne
+                if "ownerNom" in payload and payload["ownerNom"].strip():
+                    owner_person.nom = payload["ownerNom"].strip()
+                if "ownerPrenom" in payload and payload["ownerPrenom"].strip():
+                    owner_person.prenom = payload["ownerPrenom"].strip()
+                if "phone" in payload and payload["phone"].strip():
+                    owner_person.telephone = payload["phone"].strip()
+                owner_person.save()
+
+                if "localite_id" in payload:
+                    loc_id = payload["localite_id"]
+                    v.proprietaire.localite = Localite.objects.filter(pk=loc_id).first() if loc_id else None
+                if "adresseExacte" in payload:
+                    v.proprietaire.adresse_exacte = (payload["adresseExacte"] or "").strip()
+                v.proprietaire.save()
+
+                # 2. Chauffeur (Permis A, Certificat de capacité)
+                chf = v.chauffeur_principal
+                if "permisA" in payload:
+                    chf.numero_permis_a = (payload["permisA"] or "").strip() or None
+                if "certificatCapacite" in payload:
+                    chf.numero_certificat_capacite = (payload["certificatCapacite"] or "").strip() or None
+                chf.save()
+
+                # 3. Informations Véhicule & Documents
+                if "plate" in payload:
+                    plate = (payload["plate"] or "").strip() or None
+                    if plate and Vehicule.objects.exclude(pk=v.pk).filter(plaque_immatriculation=plate).exists():
+                        return JsonResponse({"error": "Cette plaque d'immatriculation est déjà attribuée."}, status=409)
+                    v.plaque_immatriculation = plate
+
+                if "chassis" in payload and payload["chassis"].strip():
+                    chassis = payload["chassis"].strip()
+                    if Vehicule.objects.exclude(pk=v.pk).filter(numero_chassis=chassis).exists():
+                        return JsonResponse({"error": "Ce numéro de châssis existe déjà."}, status=409)
+                    v.numero_chassis = chassis
+
+                if "cahierChargesGeneral" in payload:
+                    v.cahier_charges_general_signe = bool(payload["cahierChargesGeneral"])
+                if "cahierChargesParticulier" in payload:
+                    v.cahier_charges_particulier_signe = bool(payload["cahierChargesParticulier"])
+
+                # Spécifique TUK_TUK
+                if v.categorie == "TUK_TUK":
+                    if "carteGrise" in payload:
+                        v.numero_carte_grise = (payload["carteGrise"] or "").strip() or None
+                    if "carteViolette" in payload:
+                        v.numero_carte_violette = (payload["carteViolette"] or "").strip() or None
+                    if "attestationConformite" in payload:
+                        v.attestation_conformite = bool(payload["attestationConformite"])
+                    if "typeLicence" in payload:
+                        v.type_licence = payload["typeLicence"] or None
+                    if "dateExpirationLicence" in payload:
+                        v.date_expiration_licence = _parse_iso_date(payload["dateExpirationLicence"])
+                    if "dateExpirationAssurance" in payload:
+                        v.date_expiration_assurance = _parse_iso_date(payload["dateExpirationAssurance"])
+                    if "dateExpirationVisite" in payload:
+                        v.date_expiration_visite_technique = _parse_iso_date(payload["dateExpirationVisite"])
+                    if "anneePatente" in payload:
+                        v.annee_patente = int(payload["anneePatente"]) if payload["anneePatente"] else None
+
+                # Spécifique CYCLO_POUSSE
+                elif v.categorie == "CYCLO_POUSSE":
+                    if "anneeVignette" in payload:
+                        v.annee_vignette_communale = int(payload["anneeVignette"]) if payload["anneeVignette"] else None
+                    if "dateExpirationVisiteCommunale" in payload:
+                        v.date_expiration_visite_communale = _parse_iso_date(payload["dateExpirationVisiteCommunale"])
+
+                # save() recalcule automatiquement date_expiration_estimee et journalise dans HistoriqueConformite
+                v.save()
+        except IntegrityError:
+            return JsonResponse({"error": "Conflit d'unicité lors de la mise à jour."}, status=409)
+        except (ValueError, TypeError) as exc:
+            return JsonResponse({"error": f"Données invalides : {exc}"}, status=400)
+
+        ticket_data = generer_ticket_image_base64(v)
+        controle = v.controle_conformite
+        return JsonResponse({
+            "message": "Dossier mis à jour avec succès.",
+            "status": "Expiré" if controle["estBloque"] else "En règle",
+            "statusKey": "expired" if controle["estBloque"] else "in-rule",
+            "conformityErrors": controle["erreur"],
+            "ticket": ticket_data,
+        }, status=200)
+
+    # --- LECTURE DÉTAIL (GET) ---
     controle = v.controle_conformite
     est_expire = controle["estBloque"]
     owner_person = v.proprietaire.personne
     driver_person = v.chauffeur_principal.personne
     localite = str(v.proprietaire.localite) if v.proprietaire.localite_id else v.proprietaire.adresse_exacte
-    
+
     photo_url = None
     if v.chauffeur_principal.photo:
         photo_url = request.build_absolute_uri(v.chauffeur_principal.photo.url)
@@ -338,20 +471,35 @@ def detail_vehicule_api(request, vehicule_id):
         "status": "Expiré" if est_expire else "En règle",
         "statusKey": "expired" if est_expire else "in-rule",
         "estBloque": est_expire,
-        "conformityErrors": controle["erreur"],  # <-- La liste exacte des raisons d'expiration !
+        "conformityErrors": controle["erreur"],
         "registrationDate": v.date_enregistrement.strftime("%d/%m/%Y"),
         "dateExpirationEstimee": v.date_expiration_estimee.strftime("%d/%m/%Y") if v.date_expiration_estimee else "—",
         "owner": f"{owner_person.prenom} {owner_person.nom}",
+        "ownerNom": owner_person.nom,
+        "ownerPrenom": owner_person.prenom,
         "ownerCin": owner_person.numero_cin,
         "phone": owner_person.telephone,
+        "localiteId": v.proprietaire.localite_id,
         "sector": localite or "—",
-        "adresseExacte": v.proprietaire.adresse_exacte or "—",
+        "adresseExacte": v.proprietaire.adresse_exacte or "",
         "driver": f"{driver_person.prenom} {driver_person.nom}",
         "driverCin": driver_person.numero_cin,
         "driverPhone": driver_person.telephone,
         "driverPhoto": photo_url,
-        "permisA": v.chauffeur_principal.numero_permis_a or "—",
-        "certificatCapacite": v.chauffeur_principal.numero_certificat_capacite or "—",
+        "permisA": v.chauffeur_principal.numero_permis_a or "",
+        "certificatCapacite": v.chauffeur_principal.numero_certificat_capacite or "",
+        "cahierChargesGeneral": v.cahier_charges_general_signe,
+        "cahierChargesParticulier": v.cahier_charges_particulier_signe,
+        "attestationConformite": v.attestation_conformite,
+        "rawDates": {
+            "typeLicence": v.type_licence or "",
+            "expirationLicence": str(v.date_expiration_licence) if v.date_expiration_licence else "",
+            "expirationAssurance": str(v.date_expiration_assurance) if v.date_expiration_assurance else "",
+            "expirationVisite": str(v.date_expiration_visite_technique) if v.date_expiration_visite_technique else "",
+            "anneePatente": v.annee_patente or "",
+            "anneeVignette": v.annee_vignette_communale or "",
+            "expirationVisiteCommunale": str(v.date_expiration_visite_communale) if v.date_expiration_visite_communale else "",
+        },
         "documents": {
             "carteGrise": v.numero_carte_grise or "—",
             "carteViolette": v.numero_carte_violette or "—",
@@ -364,6 +512,9 @@ def detail_vehicule_api(request, vehicule_id):
             "expirationVisiteCommunale": v.date_expiration_visite_communale.strftime("%d/%m/%Y") if v.date_expiration_visite_communale else "—",
         }
     }, status=200)
+
+
+
 
 
 

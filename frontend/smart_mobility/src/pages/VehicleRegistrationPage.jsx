@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CarFront, Check, MapPin, UserRound } from "lucide-react";
+import { ArrowLeft, CarFront, Download, Check, MapPin, UserRound } from "lucide-react"
 import { API_URL } from "../config/api";
 
 const MOTION_CSS = `
@@ -16,6 +16,7 @@ const MOTION_CSS = `
   .sm-rise { animation: sm-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 }
 `;
+
 
 const fieldClassName =
   "mt-2 h-11 w-full rounded-xl border border-slate-200/90 bg-white px-3.5 text-[13px] text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:cursor-not-allowed disabled:bg-slate-100/80 disabled:text-slate-400";
@@ -54,17 +55,31 @@ const initialIdentity = {
   driver: { nom: "", prenom: "", cin: "", telephone: "" },
 };
 
+function downloadTicketImage(base64DataUrl, municipalNumber) {
+  if (!base64DataUrl) return
+  const link = document.createElement("a")
+  link.href = base64DataUrl
+  link.download = `Ticket-${municipalNumber || "SMART-MOBILITY-501"}.png`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
+
+
 export default function VehicleRegistrationPage({ onCancel, onRegister }) {
-  const [category, setCategory] = useState("");
-  const [licenceType, setLicenceType] = useState("");
-  const [samePerson, setSamePerson] = useState(false);
-  const [identity, setIdentity] = useState(initialIdentity);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [localites, setLocalites] = useState([]);
-  const [localitesError, setLocalitesError] = useState("");
-  const [arrondissement, setArrondissement] = useState("");
-  const [fokontany, setFokontany] = useState("");
+
+  const [category, setCategory] = useState("")
+  const [licenceType, setLicenceType] = useState("")
+  const [samePerson, setSamePerson] = useState(false)
+  const [identity, setIdentity] = useState(initialIdentity)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
+  const [localites, setLocalites] = useState([])
+  const [localitesError, setLocalitesError] = useState("")
+  const [arrondissement, setArrondissement] = useState("")
+  const [fokontany, setFokontany] = useState("")
+  const [createdRegistration, setCreatedRegistration] = useState(null)
+
 
   useEffect(() => {
     let cancelled = false;
@@ -152,7 +167,18 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
         );
       }
 
-      onRegister(result.vehicle);
+      
+     if (result.ticket?.ticketImageBase64) {
+     downloadTicketImage(
+       result.ticket.ticketImageBase64,
+       result.vehicle?.municipalNumber
+     )
+   }
+
+   // 2. Affichage de la confirmation + aperçu du ticket avant de quitter la page
+   setCreatedRegistration(result)
+
+
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -172,6 +198,73 @@ export default function VehicleRegistrationPage({ onCancel, onRegister }) {
   const fokontanyOptions = localites.filter(
     (localite) => localite.arrondissement === arrondissement,
   );
+
+
+
+    if (createdRegistration) {
+    const { vehicle, ticket } = createdRegistration
+    return (
+      <main className="mx-auto max-w-[760px] px-4 py-8 sm:px-7">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-[#FDE047] text-[#334155]">
+              <Check size={20} />
+            </span>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-700">
+                Dossier enregistré & Ticket généré
+              </p>
+              <h2 className="text-lg font-bold text-[#334155]">
+                Véhicule {vehicle?.municipalNumber} enregistré
+              </h2>
+            </div>
+          </div>
+
+          <p className="mt-3 text-xs text-slate-600">
+            Le ticket officiel signé (Ed25519) a été téléchargé automatiquement sur votre poste.
+          </p>
+
+          {ticket?.ticketImageBase64 && (
+            <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-[#FFFDF9] p-3">
+              <img
+                alt={`Ticket ${vehicle?.municipalNumber}`}
+                className="mx-auto max-h-80 w-auto rounded-lg shadow-sm"
+                src={ticket.ticketImageBase64}
+              />
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+            {ticket?.ticketImageBase64 && (
+              <button
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-slate-50"
+                onClick={() =>
+                  downloadTicketImage(ticket.ticketImageBase64, vehicle?.municipalNumber)
+                }
+                type="button"
+              >
+                <Download size={15} />
+                Télécharger à nouveau
+              </button>
+            )}
+            <button
+              className="inline-flex items-center gap-2 rounded-lg bg-[#334155] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-700"
+              onClick={() => onRegister(vehicle)}
+              type="button"
+            >
+              Terminer et voir le parc
+            </button>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+
+
+
+
+
 
   return (
     <div className="relative isolate min-h-full overflow-hidden bg-transparent font-sans text-slate-800 antialiased">

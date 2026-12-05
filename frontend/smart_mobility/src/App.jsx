@@ -81,16 +81,6 @@ function App() {
         className="main-shell min-h-screen transition-[padding] duration-200"
         style={{ "--sidebar-width": collapsed ? "84px" : "272px" }}
       >
-        <Header
-          notificationsOpen={notificationsOpen}
-          onMenuClick={() => setMobileOpen(true)}
-          onNavigateToAlerts={() => navigateTo("controls")}
-          onSearchChange={setSearchTerm}
-          onToggleNotifications={() => setNotificationsOpen((value) => !value)}
-          searchTerm={searchTerm}
-          subtitle={currentMeta.subtitle}
-          title={currentMeta.title}
-        />
 
         {activeSection === "dashboard" ? (
           <Dashboard onNavigate={navigateTo} searchTerm={searchTerm} />
@@ -112,7 +102,7 @@ function App() {
             vehicle={editingVehicle}
           />
         ) : activeSection === "controls" ? (
-          <ControlsPage searchTerm={searchTerm} />
+          <ControlsPage onEditVehicle={editVehicle} searchTerm={searchTerm} />
         ) : (
           <SettingsPage />
         )}
