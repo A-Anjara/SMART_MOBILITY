@@ -7,7 +7,7 @@ import RegistrationChart from "../components/RegistrationChart";
 import StatCard from "../components/StatCard";
 import VehicleDistribution from "../components/VehicleDistribution";
 import { API_URL } from "../config/api";
-import { calculerEvolutionMensuelle } from "../utils/dashboard";
+import { calculerEvolutionMensuelle,ajouterProjectionFuture } from "../utils/dashboard";
 
 /* Palette « océan Indien », alignée sur la page d'accueil :
    encre marine, teal (lagune), ambre (signalisation), rose pour les alertes. */

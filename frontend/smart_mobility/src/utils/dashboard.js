@@ -60,3 +60,58 @@ export function calculerInscriptionsParMois(listeVehicules = [], nbMois = 12) {
 
   return resultat
 }
+
+
+
+const MOIS_COURTS = [
+  "Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin",
+  "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc.",
+];
+
+export function ajouterProjectionFuture(donneesMois, nbMoisProjection = 3) {
+  if (!Array.isArray(donneesMois) || donneesMois.length === 0) {
+    return [];
+  }
+
+  // Calcul de la tendance linéaire sur les 6 derniers mois connus
+  const fenetre = donneesMois.slice(-6);
+  const n = fenetre.length;
+  const moyenneY = fenetre.reduce((s, d) => s + (d.registrations || 0), 0) / n;
+
+  let pente = 0;
+  if (n >= 2) {
+    const moyenneX = (n - 1) / 2;
+    let num = 0;
+    let den = 0;
+    fenetre.forEach((d, idx) => {
+      const y = d.registrations || 0;
+      num += (idx - moyenneX) * (y - moyenneY);
+      den += (idx - moyenneX) ** 2;
+    });
+    pente = den !== 0 ? num / den : 0;
+  }
+
+  const dernier = donneesMois[donneesMois.length - 1];
+  const valeurBase = dernier.registrations || 0;
+
+  // On relie le dernier point réel au premier point de projection
+  const resultat = donneesMois.map((item, idx) => ({
+    ...item,
+    projection: idx === donneesMois.length - 1 ? item.registrations : null,
+  }));
+
+  // Ajout des N prochains mois estimés
+  const maintenant = new Date();
+  for (let step = 1; step <= nbMoisProjection; step++) {
+    const dateFuture = new Date(maintenant.getFullYear(), maintenant.getMonth() + step, 1);
+    const estimation = Math.max(0, Math.round(valeurBase + pente * step));
+
+    resultat.push({
+      month: `${MOIS_COURTS[dateFuture.getMonth()]} (est.)`,
+      registrations: null,
+      projection: estimation,
+    });
+  }
+
+  return resultat;
+}
